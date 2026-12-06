@@ -309,7 +309,7 @@ textarea.inp{min-height:70px;resize:vertical}
   .top .logo{display:flex}
   .top-date{display:none}
   .content{padding-bottom:110px}
-  .bnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:1000;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .bnav{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;z-index:1000;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
   .bnav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);text-decoration:none;padding:6px 0;min-height:48px}
   .bnav a.on{color:var(--ink)}
   .bnav a.plus{color:#111}
@@ -370,6 +370,8 @@ textarea.inp{min-height:70px;resize:vertical}
 .is-offline .off-badge{display:inline-flex}.off-badge svg{width:15px;height:15px}
 .qseg{margin-bottom:14px}
 .mapbox{isolation:isolate}
+.hset{display:none;border-radius:50%}.hset.on{background:var(--acc);color:#111}
+@media (max-width:900px){.hset{display:inline-flex}}
 .logo{white-space:nowrap}
 @media (max-width:480px){#themeSeg{display:none}}
 /* ===== Сенсорные экраны: крупные цели ===== */
@@ -425,6 +427,7 @@ textarea.inp{min-height:70px;resize:vertical}
         <button data-theme-set="system" title="Системная тема" aria-label="Системная тема"><i data-lucide="monitor"></i></button>
       </div>
       <a class="btn y qbtn" href="#new"><i data-lucide="plus"></i>Новый заказ</a>
+      <a class="btn ic hset" href="#prefs" data-r="prefs" title="Настройки" aria-label="Настройки"><i data-lucide="settings"></i></a>
       <a class="ava" href="#prefs" id="ava" title="Профиль и настройки">В</a>
     </header>
 
@@ -526,9 +529,8 @@ textarea.inp{min-height:70px;resize:vertical}
 
 <nav class="bnav" id="bnav">
   <a href="#stats" data-r="stats"><i data-lucide="layout-dashboard"></i>Статистика</a>
-  <a href="#orders" data-r="orders"><i data-lucide="list"></i>Заказы</a>
   <a href="#new" data-r="new" class="plus"><span class="p"><i data-lucide="plus"></i></span>Заказ</a>
-  <a href="#prefs" data-r="prefs"><i data-lucide="settings"></i>Настройки</a>
+  <a href="#orders" data-r="orders"><i data-lucide="list"></i>Заказы</a>
 </nav>
 <div class="toasts" id="toasts"></div>
 <div id="modalRoot"></div>
