@@ -1,5 +1,5 @@
 /* MY TAXI — офлайн-кэш. При изменении файлов увеличьте VERSION. */
-const VERSION = 'mytaxi-v2';
+const VERSION = 'mytaxi-v3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest',
   'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/chart.umd.js', 'vendor/lucide.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
