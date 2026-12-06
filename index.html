@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd400">
+<title>MY TAXI — личная статистика</title>
+<script>
+/* Тема применяется до отрисовки, чтобы не было вспышки */
+(function(){var m='system';try{m=localStorage.getItem('mytaxi.theme')||'system'}catch(e){}
+var d=m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+document.documentElement.dataset.theme=d?'dark':'light';})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#ffffff;--card:#f4f4f5;--card2:#eaeaec;--ink:#0e0e10;--mute:#6b6b74;--line:#e2e2e6;
+  --acc:#ffd400;--acc2:#f5c400;--acc-ink:#111;--ok:#16a34a;--bad:#dc2626;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05);
+  --r:20px;--rs:14px;color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#121214;--card:#1c1c1f;--card2:#26262a;--ink:#f4f4f5;--mute:#9b9ba4;--line:#2d2d32;
+  --ok:#22c55e;--bad:#f87171;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body,.card,.btn,input,select,textarea,.side,.top,.bnav{transition:background-color .3s,color .3s,border-color .3s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select,textarea{font:inherit;color:inherit}
+svg.lucide{width:18px;height:18px;stroke-width:2;flex:none}
+a{color:inherit}
+.hide{display:none!important}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mute{color:var(--mute)}
+
+/* Каркас */
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;padding:22px 16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em;padding:4px 10px 22px;text-decoration:none}
+.logo-mark{width:34px;height:34px;border-radius:10px;background:var(--acc);display:grid;place-items:center;flex:none}
+.nav a{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;text-decoration:none;color:var(--mute);font-weight:600}
+.nav a:hover{background:var(--card)}
+.nav a.on{background:var(--ink);color:var(--bg)}
+.side-foot{margin-top:auto;font-size:12px;color:var(--mute);padding:0 12px}
+.main{display:flex;flex-direction:column;min-height:100vh}
+.top{position:sticky;top:0;z-index:500;display:flex;align-items:center;gap:12px;padding:14px clamp(14px,3vw,32px);background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .logo{display:none;padding:0}
+.top-date{color:var(--mute);font-weight:600;font-size:14px;text-transform:capitalize}
+.top-sp{flex:1}
+.seg{display:inline-flex;background:var(--card);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:none;border-radius:9px;padding:7px 9px;display:grid;place-items:center;cursor:pointer;color:var(--mute);min-height:34px}
+.seg button.on{background:var(--bg);color:var(--ink);box-shadow:var(--shadow)}
+.seg.txt button{padding:7px 14px;font-weight:600;font-size:14px}
+.ava{width:40px;height:40px;border-radius:50%;background:var(--card2);border:0;font-weight:800;cursor:pointer;display:grid;place-items:center;text-decoration:none}
+.content{padding:clamp(16px,3vw,32px);max-width:1320px;width:100%;margin:0 auto;flex:1}
+.page{animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:clamp(26px,3.4vw,36px);line-height:1.1;letter-spacing:-.03em;margin:0 0 4px;font-weight:800}
+h2{font-size:17px;margin:0;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 20px}
+
+/* Кнопки и поля */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:0 18px;min-height:44px;font-weight:700;cursor:pointer;background:var(--card);color:var(--ink);text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--card2)}
+.btn.y{background:var(--acc);color:var(--acc-ink)}
+.btn.y:hover{background:var(--acc2)}
+.btn.k{background:var(--ink);color:var(--bg)}
+.btn.red{color:var(--bad)}
+.btn.sm{min-height:36px;padding:0 12px;border-radius:11px;font-size:14px}
+.btn.ic{padding:0;width:40px;min-height:40px;border-radius:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.big{min-height:54px;font-size:16px;border-radius:16px;padding:0 22px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld>span{font-size:13px;font-weight:600;color:var(--mute)}
+.inp{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px}
+.inp:focus{border-color:var(--ink);outline:none}
+textarea.inp{min-height:70px;resize:vertical}
+.inp-wrap{position:relative}
+.inp-wrap .unit{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mute);font-weight:600;pointer-events:none}
+.inp-wrap .inp{padding-right:44px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:#111}
+
+/* Карточки */
+.card{background:var(--card);border-radius:var(--r);padding:20px}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.card-h .sp{flex:1}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.mt{margin-top:14px}
+.stat{display:flex;flex-direction:column;gap:6px;min-height:128px;position:relative;overflow:hidden}
+.stat .ic{width:38px;height:38px;border-radius:12px;background:var(--bg);display:grid;place-items:center}
+.stat .lbl{font-size:13px;font-weight:600;color:var(--mute);margin-top:auto}
+.stat .val{font-size:clamp(20px,2.2vw,26px);font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.stat.hero{background:var(--acc);color:var(--acc-ink)}
+.stat.hero .lbl{color:rgba(0,0,0,.6)}
+.stat.hero .ic{background:rgba(0,0,0,.08)}
+.stat .delta{position:absolute;top:20px;right:20px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--bg)}
+.stat.hero .delta{background:rgba(0,0,0,.1)}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.stat.hero .up,.stat.hero .down{color:var(--acc-ink)}
+
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;border-radius:99px;padding:0 16px;min-height:40px;background:var(--card);font-weight:600;cursor:pointer;color:var(--mute);white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg)}
+.dash-h{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.range{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-6px 0 16px}
+.range .inp{width:auto;min-height:40px}
+
+.rows{display:flex;flex-direction:column}
+.row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);align-items:center}
+.row:last-child{border-bottom:0}
+.row b{font-weight:700;text-align:right}
+.row .l{display:flex;align-items:center;gap:10px;color:var(--mute);font-weight:600}
+.row .l svg{color:var(--ink)}
+.fig{position:relative;height:280px}
+.fig.sm{height:230px}
+
+/* Список заказов */
+.olist{display:flex;flex-direction:column;gap:8px}
+.oi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px;border-radius:16px;background:var(--bg);cursor:pointer;border:1px solid transparent;text-align:left;width:100%}
+.oi:hover{border-color:var(--line)}
+.oi .badge{width:44px;height:44px;border-radius:12px;background:var(--card);display:grid;place-items:center;font-weight:800;font-size:12px;line-height:1.1;text-align:center}
+.oi .rt{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oi .meta{font-size:13px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap}
+.oi .sum{font-weight:800;font-size:17px;text-align:right}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--card2);color:var(--mute);vertical-align:middle}
+.tag.y{background:var(--acc);color:#111}
+.empty{text-align:center;padding:48px 20px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.empty .big-ic{width:72px;height:72px;border-radius:22px;background:var(--acc);display:grid;place-items:center;color:#111}
+.empty .big-ic svg{width:34px;height:34px}
+
+/* Новый заказ */
+.ed{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+.ed-col{display:flex;flex-direction:column;gap:14px}
+.status{background:var(--ink);color:var(--bg);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:16px}
+.status .st-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.status .st-chip{background:var(--acc);color:#111;font-weight:800;font-size:12px;padding:4px 10px;border-radius:99px}
+.status .st-pt{color:color-mix(in srgb,var(--bg) 65%,transparent);font-size:14px;font-weight:600}
+.timers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.timer{background:color-mix(in srgb,var(--bg) 9%,transparent);border-radius:14px;padding:12px}
+.timer span{display:block;font-size:12px;font-weight:600;color:color-mix(in srgb,var(--bg) 60%,transparent)}
+.timer b{font-size:clamp(18px,2.4vw,26px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.timer.on{background:var(--acc);color:#111}.timer.on span{color:rgba(0,0,0,.6)}
+.timer.on b{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.6}}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px}
+.status .btn{background:color-mix(in srgb,var(--bg) 12%,transparent);color:var(--bg)}
+.status .btn:hover{background:color-mix(in srgb,var(--bg) 20%,transparent)}
+.status .btn.y{background:var(--acc);color:#111}
+.mapbox{position:relative;border-radius:var(--r);overflow:hidden;background:var(--card);height:min(56vh,520px);min-height:340px}
+#map{position:absolute;inset:0}
+.map-tools{position:absolute;z-index:450;right:12px;top:12px;display:flex;flex-direction:column;gap:8px}
+.map-tools .btn{background:var(--bg);box-shadow:var(--shadow)}
+.pickbar{position:absolute;z-index:450;left:12px;right:64px;top:12px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;font-weight:700;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow)}
+.pickbar .sp{flex:1}
+.pickbar button{background:none;border:0;color:var(--acc);font-weight:700;cursor:pointer;min-height:32px}
+.map-err{position:absolute;z-index:440;left:12px;right:12px;bottom:12px;background:var(--bg);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:var(--shadow)}
+[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.6)}
+.leaflet-container{font:inherit;background:var(--card)}
+.leaflet-bar a{background:var(--bg)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 80%,transparent)!important;color:var(--mute)!important}
+.leaflet-control-attribution a{color:var(--mute)!important}
+.mk{width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.mk span{transform:rotate(45deg);font-weight:800;font-size:13px}
+.mk.start{background:#111;color:#ffd400}.mk.stop{background:#fff;color:#111;border-color:#111}.mk.finish{background:#ffd400;color:#111;border-color:#111}
+.me-dot{width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.25)}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quick .btn{padding:0 10px;font-size:14px}
+.pts{display:flex;flex-direction:column;gap:8px}
+.pt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;background:var(--bg);border-radius:16px;padding:12px;align-items:start;border:2px solid transparent}
+.pt.picking{border-color:var(--acc)}
+.pt.drag-over{border-color:var(--ink);border-style:dashed}
+.pt.dragging{opacity:.4}
+.pin{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:13px;margin-top:2px}
+.pin.start{background:#111;color:#ffd400}.pin.stop{background:var(--card2)}.pin.finish{background:var(--acc);color:#111}
+[data-theme=dark] .pin.start{background:#000;box-shadow:inset 0 0 0 1px #333}
+.grip{cursor:grab;color:var(--mute);display:grid;place-items:center;margin-top:4px}
+.pt-lbl{font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px;display:flex;gap:6px;align-items:center}
+.pt .inp{min-height:40px;padding:8px 10px;font-size:15px;background:var(--card)}
+.pt-meta{font-size:12px;color:var(--mute);margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.pt-meta b{color:var(--ink);font-weight:700}
+.pt-btns{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:90px}
+.pt-btns .btn{width:36px;min-height:36px;padding:0;border-radius:10px;background:var(--card)}
+.sugg{display:flex;flex-direction:column;margin-top:6px;border-radius:12px;overflow:hidden;background:var(--card)}
+.sugg:empty{display:none}
+.sugg button{border:0;background:none;text-align:left;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--line);font-size:14px}
+.sugg button:last-child{border-bottom:0}
+.sugg button:hover{background:var(--card2)}
+.sugg small{display:block;color:var(--mute);font-size:12px}
+.legs{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.leg{display:flex;align-items:center;gap:8px;font-size:14px;background:var(--bg);border-radius:12px;padding:9px 12px}
+.leg .sp{flex:1;border-bottom:1px dashed var(--line);margin:0 4px}
+.note{font-size:13px;border-radius:12px;padding:10px 12px;background:var(--bg);display:flex;gap:8px;align-items:flex-start}
+.note.err{background:color-mix(in srgb,var(--bad) 12%,var(--bg));color:var(--bad)}
+.note svg{margin-top:1px}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.mini div{background:var(--bg);border-radius:14px;padding:10px 12px}
+.mini span{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.mini b{font-size:18px;font-weight:800}
+.ws{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+.ws td,.ws th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.ws th{font-size:12px;color:var(--mute);font-weight:600}
+.ws td.r,.ws th.r{text-align:right}
+.payg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pay-lbl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.total{margin-top:16px;background:var(--ink);color:var(--bg);border-radius:16px;padding:16px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline}
+.total .t1{font-weight:600;opacity:.7}
+.total .v1{font-size:28px;font-weight:800;text-align:right}
+.total .t2{font-weight:600;opacity:.7;font-size:14px}
+.total .v2{font-weight:800;text-align:right;color:var(--acc)}
+.formula{grid-column:1/-1;font-size:12px;opacity:.6;margin-top:4px}
+.savebar{position:sticky;bottom:0;z-index:400;display:flex;gap:10px;justify-content:flex-end;padding:14px 0;margin-top:6px;pointer-events:none}.savebar .btn{pointer-events:auto;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+
+/* Настройки */
+.set{max-width:860px;display:flex;flex-direction:column;gap:14px}
+.set .card p{margin:0 0 14px;color:var(--mute);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Модалки и тосты */
+.ovl{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px;animation:fade .2s}
+.dlg{background:var(--bg);border-radius:24px;padding:22px;width:min(560px,100%);max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.dlg-h h2{flex:1;font-size:19px}
+.dlg .row{padding:9px 0}
+.timeline{display:flex;flex-direction:column;gap:0;margin:6px 0 14px}
+.tl{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;padding:6px 0;align-items:center}
+.toasts{position:fixed;z-index:3000;left:50%;bottom:90px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:92vw}
+.toast{background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-weight:600;box-shadow:var(--shadow);animation:fade .25s;display:flex;gap:8px;align-items:center}
+
+/* Оплата: тёмная карточка */
+#edPay.card{background:#111214;color:#f4f4f5;--pc-in:#1c1d21;--pc-line:#2e2f35;--pc-mute:#9b9ba4}
+[data-theme=dark] #edPay.card{box-shadow:inset 0 0 0 1px #2a2b30}
+#edPay .fld>span,#edPay .pay-lbl{color:var(--pc-mute)}
+#edPay .inp{background:var(--pc-in);border-color:var(--pc-line);color:#fff;min-height:56px;font-size:20px;font-weight:700;border-radius:14px}
+#edPay .inp.txt{font-size:16px;font-weight:500}
+#edPay .inp:focus{border-color:#ffd400}
+#edPay .inp::placeholder{color:#5d5e66}
+#edPay .unit{color:#ffd400;font-size:19px;font-weight:800}
+#edPay .chk{color:#d6d6dc}#edPay .chk input{accent-color:#ffd400}
+#edPay .seg{background:var(--pc-in)}#edPay .seg button{color:#9b9ba4}#edPay .seg button.on{background:#ffd400;color:#111}
+#edPay .total{background:var(--pc-in);color:#fff}
+#edPay .tag{background:#ffd400;color:#111}
+#edPay .full{grid-column:1/-1}
+.fixbox{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:10px 14px;border-radius:14px;background:var(--pc-in);border:1px dashed var(--pc-line)}.fixbox b{font-size:20px;color:#fff}.fixbox span{font-size:11px;color:var(--pc-mute);text-align:right}
+#edPay .pay-lbl{flex-wrap:wrap;row-gap:2px;min-height:38px;align-items:flex-end}#edPay .pay-lbl .chk{white-space:nowrap}
+.minrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--pc-in);border:1px solid var(--pc-line);border-radius:14px;padding:12px 14px;min-height:56px;font-size:13px;color:#c9c9d0}
+.minrow b{color:#fff}
+.xchips{display:flex;flex-wrap:wrap;gap:6px}
+.xchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--pc-line);background:transparent;color:#e5e5ea;border-radius:99px;padding:0 14px;min-height:40px;font-weight:600;cursor:pointer}
+.xchip svg{width:14px;height:14px}.xchip small{opacity:.65;font-weight:700}
+.xchip.on{background:#ffd400;color:#111;border-color:#ffd400}
+.tarline{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--pc-mute)}
+.tarline span{display:flex;gap:6px;align-items:center}.tarline svg{width:14px;height:14px}
+.tarline .btn{background:var(--pc-in);color:#fff}
+/* Тарифы в настройках */
+.th{display:flex;align-items:center;gap:8px;font-size:15px;margin:20px 0 10px}
+.tgrp{display:flex;flex-direction:column;gap:8px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:12px;align-items:center;background:var(--bg);border-radius:16px;padding:12px 14px;transition:opacity .2s}
+.trow.off>:not(.sw):not(.xopts){opacity:.45}
+.tname b{display:block;font-weight:700}.tname span{font-size:12px;color:var(--mute)}
+.tinps{display:flex;gap:8px;flex-wrap:wrap}.tinps>*{flex:1 1 130px}
+.tinps .inp-wrap .inp{padding-right:78px}
+.tinps .unit{font-size:13px}
+.xrow{grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto}
+.xopts{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
+.xopts .sp{flex:1}
+.hrs{display:inline-flex;align-items:center;gap:6px;color:var(--mute)}.hrs .inp{width:70px;min-height:36px;padding:4px 8px}
+.sw{position:relative;display:inline-block;width:48px;height:28px;flex:none}
+.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:99px;background:var(--card2);transition:background .2s}
+.sw span::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw input:checked+span{background:var(--acc)}.sw input:checked+span::after{transform:translateX(20px)}
+.sw input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+@media (max-width:640px){.trow,.xrow{grid-template-columns:minmax(0,1fr) auto}.trow .tinps{grid-column:1/-1;grid-row:2}}
+/* Типы заказов */
+.tbadge{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.tbadge.taxi,.oi .badge.taxi{background:var(--acc);color:#111}
+.tbadge.del,.oi .badge.del{background:var(--ink);color:var(--bg)}
+.tag.k{background:var(--ink);color:var(--bg)}.tag.red{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+#types .chip.on{background:var(--acc);color:#111}
+.split{transition:opacity .3s}.split.dim{opacity:.55}
+.tbtn{display:flex!important;gap:6px;align-items:center}
+.ofl{grid-template-columns:minmax(0,1fr) auto auto}
+@media (max-width:560px){.ofl{grid-template-columns:1fr 1fr}.ofl #oq{grid-column:1/-1}.ofl select{width:100%!important}}
+/* Мобильная навигация */
+.bnav{display:none}
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.ed{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .top .logo{display:flex}
+  .top-date{display:none}
+  .content{padding-bottom:110px}
+  .bnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:1000;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .bnav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);text-decoration:none;padding:6px 0;min-height:48px}
+  .bnav a.on{color:var(--ink)}
+  .bnav a.plus{color:#111}
+  .bnav a.plus span.p{width:48px;height:48px;border-radius:16px;background:var(--acc);display:grid;place-items:center;margin-top:-18px;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+  .top .qbtn{display:none}
+  .g21,.g3{grid-template-columns:minmax(0,1fr)}
+  .savebar{bottom:70px}
+  .toasts{bottom:96px}
+}
+@media (max-width:560px){
+  .g2,.payg{grid-template-columns:minmax(0,1fr)}
+  .g4{gap:10px}
+  .stat{min-height:112px;padding:16px}
+  .stat .delta{top:14px;right:14px}
+  .timers{gap:6px}.timer{padding:10px 8px}
+  .quick .btn{font-size:13px}
+  .top{gap:8px}
+  .seg button{padding:6px 7px}
+  .oi{grid-template-columns:minmax(0,1fr) auto}.oi .badge{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <a class="logo" href="#stats"><span class="logo-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="5" height="5" fill="#111"/><rect x="12" y="2" width="5" height="5" fill="#111"/><rect x="7" y="7" width="5" height="5" fill="#111"/><rect x="2" y="12" width="5" height="5" fill="#111"/><rect x="12" y="12" width="5" height="5" fill="#111"/></svg></span>MY TAXI</a>
+    <nav class="nav" id="nav">
+      <a href="#stats" data-r="stats"><i data-lucide="layout-dashboard"></i>Моя статистика</a>
+      <a href="#new" data-r="new"><i data-lucide="circle-plus"></i>Новый заказ</a>
+      <a href="#orders" data-r="orders"><i data-lucide="list"></i>Заказы</a>
+      <a href="#prefs" data-r="prefs"><i data-lucide="settings"></i>Настройки</a>
+    </nav>
+    <div class="side-foot">Данные хранятся только в этом браузере. Делайте резервную копию в настройках.</div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <a class="logo" href="#stats"><span class="logo-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20"><rect x="2" y="2" width="5" height="5" fill="#111"/><rect x="12" y="2" width="5" height="5" fill="#111"/><rect x="7" y="7" width="5" height="5" fill="#111"/><rect x="2" y="12" width="5" height="5" fill="#111"/><rect x="12" y="12" width="5" height="5" fill="#111"/></svg></span>MY TAXI</a>
+      <div class="top-date" id="topDate"></div>
+      <div class="top-sp"></div>
+      <div class="seg" id="themeSeg" role="group" aria-label="Тема">
+        <button data-theme-set="light" title="Светлая тема" aria-label="Светлая тема"><i data-lucide="sun"></i></button>
+        <button data-theme-set="dark" title="Тёмная тема" aria-label="Тёмная тема"><i data-lucide="moon"></i></button>
+        <button data-theme-set="system" title="Системная тема" aria-label="Системная тема"><i data-lucide="monitor"></i></button>
+      </div>
+      <a class="btn y qbtn" href="#new"><i data-lucide="plus"></i>Новый заказ</a>
+      <a class="ava" href="#prefs" id="ava" title="Профиль и настройки">В</a>
+    </header>
+
+    <main class="content">
+      <!-- СТАТИСТИКА -->
+      <section class="page" id="page-stats">
+        <div class="dash-h">
+          <div><h1>Моя статистика</h1><div class="mute" id="periodLbl"></div></div>
+        </div>
+        <div class="chips" id="periods" style="margin-bottom:16px">
+          <button class="chip" data-p="today">Сегодня</button>
+          <button class="chip" data-p="yesterday">Вчера</button>
+          <button class="chip" data-p="week">Неделя</button>
+          <button class="chip" data-p="month">Месяц</button>
+          <button class="chip" data-p="q">3 месяца</button>
+          <button class="chip" data-p="all">Всё время</button>
+          <button class="chip" data-p="custom"><i data-lucide="calendar" style="width:15px;height:15px;vertical-align:-2px"></i> Выбрать период</button>
+        </div>
+        <div class="chips" id="types" style="margin:-6px 0 16px">
+          <button class="chip" data-t="all"><i data-lucide="layers" style="width:15px;height:15px;vertical-align:-2px"></i> Все заказы</button>
+          <button class="chip" data-t="taxi"><i data-lucide="car-taxi-front" style="width:15px;height:15px;vertical-align:-2px"></i> Только такси</button>
+          <button class="chip" data-t="delivery"><i data-lucide="package" style="width:15px;height:15px;vertical-align:-2px"></i> Только доставка</button>
+        </div>
+        <div class="range hide" id="rangeBox">
+          <input type="date" class="inp" id="rFrom" aria-label="С даты"> <span class="mute">—</span>
+          <input type="date" class="inp" id="rTo" aria-label="По дату">
+        </div>
+        <div id="dash"></div>
+      </section>
+
+      <!-- НОВЫЙ ЗАКАЗ -->
+      <section class="page hide" id="page-new">
+        <div class="dash-h">
+          <div><h1 id="edTitle">Новый заказ</h1><div class="mute" id="edSub">Посадка, маршрут, ожидание и оплата — всё в одном месте</div></div>
+          <div class="btns" style="align-items:center"><div class="seg txt" id="typeSeg" role="group" aria-label="Тип заказа"><button data-act="type" data-type="taxi" class="tbtn"><i data-lucide="car-taxi-front"></i>Такси</button><button data-act="type" data-type="delivery" class="tbtn"><i data-lucide="package"></i>Доставка</button></div>
+          <button class="btn sm" data-act="reset"><i data-lucide="rotate-ccw"></i>Очистить</button></div>
+        </div>
+        <div class="ed">
+          <div class="ed-col">
+            <div id="edStatus"></div>
+            <div class="mapbox">
+              <div id="map"></div>
+              <div class="pickbar hide" id="pickbar"><i data-lucide="mouse-pointer-click"></i><span id="pickTxt"></span><span class="sp"></span><button data-act="pick-cancel">Отмена</button></div>
+              <div class="map-tools">
+                <button class="btn ic" data-act="locate-me" title="Моё местоположение" aria-label="Моё местоположение"><i data-lucide="locate-fixed"></i></button>
+                <button class="btn ic" data-act="fit" title="Показать весь маршрут" aria-label="Показать весь маршрут"><i data-lucide="scan"></i></button>
+              </div>
+              <div class="map-err hide" id="mapErr"></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><h2>Маршрут</h2><span class="sp"></span><span class="mute" style="font-size:13px">Остановки можно перетаскивать</span></div>
+              <div class="quick" style="margin-bottom:12px">
+                <button class="btn k" data-act="mark" data-role="start"><i data-lucide="map-pin"></i><span id="markA">Отметить СТАРТ</span></button>
+                <button class="btn" data-act="add-stop"><i data-lucide="plus"></i>Добавить остановку</button>
+                <button class="btn y" data-act="mark" data-role="finish"><i data-lucide="flag"></i><span id="markB">Отметить ФИНИШ</span></button>
+              </div>
+              <div class="pts" id="edPoints"></div>
+            </div>
+          </div>
+          <div class="ed-col">
+            <div class="card hide" id="edInfo"></div>
+            <div class="card" id="edDist"></div>
+            <div class="card" id="edTime"></div>
+            <div class="card" id="edPay"></div>
+          </div>
+        </div>
+        <div class="savebar">
+          <button class="btn big y" data-act="save"><i data-lucide="check"></i><span id="saveTxt">Сохранить заказ</span></button>
+        </div>
+      </section>
+
+      <!-- ЗАКАЗЫ -->
+      <section class="page hide" id="page-orders">
+        <div class="dash-h">
+          <div><h1>Заказы</h1><div class="mute" id="ordersLbl"></div></div>
+          <div class="btns"><button class="btn sm" data-act="csv"><i data-lucide="file-spreadsheet"></i>CSV</button><a class="btn sm y" href="#new"><i data-lucide="plus"></i>Новый заказ</a></div>
+        </div>
+        <div class="grid ofl" style="margin-bottom:14px;gap:8px">
+          <input class="inp" id="oq" placeholder="Поиск по адресу, заметке или сумме" type="search">
+          <select class="inp" id="ot" style="width:auto" aria-label="Тип заказа"><option value="all">Все заказы</option><option value="taxi">Только такси</option><option value="delivery">Только доставка</option></select>
+          <select class="inp" id="op" style="width:auto">
+            <option value="all">Всё время</option><option value="today">Сегодня</option><option value="yesterday">Вчера</option><option value="week">Неделя</option><option value="month">Месяц</option><option value="q">3 месяца</option>
+          </select>
+        </div>
+        <div class="card" id="olist"></div>
+      </section>
+
+      <!-- НАСТРОЙКИ -->
+      <section class="page hide" id="page-prefs">
+        <h1>Настройки</h1><p class="sub">Профиль, тарифы, карта и резервные копии</p>
+        <div class="set" id="prefs"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<nav class="bnav" id="bnav">
+  <a href="#stats" data-r="stats"><i data-lucide="layout-dashboard"></i>Статистика</a>
+  <a href="#orders" data-r="orders"><i data-lucide="list"></i>Заказы</a>
+  <a href="#new" data-r="new" class="plus"><span class="p"><i data-lucide="plus"></i></span>Заказ</a>
+  <a href="#prefs" data-r="prefs"><i data-lucide="settings"></i>Настройки</a>
+</nav>
+<div class="toasts" id="toasts"></div>
+<div id="modalRoot"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>
+{
+/* ================== УТИЛИТЫ ================== */
+const TZ = 'Asia/Almaty';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const num = v => { const n = parseFloat(String(v).replace(',', '.').replace(/\s/g, '')); return isFinite(n) ? n : 0; };
+const money = n => Math.round(n || 0).toLocaleString('ru-RU') + ' ₸';
+const km1 = n => (Math.round((n || 0) * 10) / 10).toLocaleString('ru-RU', {maximumFractionDigits: 1}) + ' км';
+const pad = n => String(n).padStart(2, '0');
+const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
+const dur = ms => { const m = Math.round(Math.max(0, ms) / 60000); const h = Math.floor(m / 60); return h ? h + ' ч ' + (m % 60) + ' мин' : m + ' мин'; };
+const icons = () => { try { window.lucide && lucide.createIcons(); } catch (e) {} };
+const fKey = new Intl.DateTimeFormat('en-CA', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit'});
+const fParts = new Intl.DateTimeFormat('en-GB', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
+const fLong = new Intl.DateTimeFormat('ru-RU', {timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+const fDay = new Intl.DateTimeFormat('ru-RU', {timeZone: TZ, day: 'numeric', month: 'short'});
+const fDT = new Intl.DateTimeFormat('ru-RU', {timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+const fT = new Intl.DateTimeFormat('ru-RU', {timeZone: TZ, hour: '2-digit', minute: '2-digit'});
+const dayKey = ts => fKey.format(new Date(ts));
+const parts = ts => { const o = {}; fParts.formatToParts(new Date(ts)).forEach(p => o[p.type] = +p.value || p.value); return o; };
+const hourOf = ts => parts(ts).hour % 24;
+const addDays = (key, n) => { const d = new Date(key + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const tzOff = ts => { const p = parts(ts); return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(ts / 1000) * 1000; };
+const localToTs = s => { const g = Date.parse(s + ':00Z'); return isFinite(g) ? g - tzOff(g) : null; };
+const tsToLocal = ts => { const p = parts(ts); return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour % 24)}:${pad(p.minute)}`; };
+const keyLabel = k => fDay.format(new Date(k + 'T12:00:00Z'));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('mytaxi.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('mytaxi.' + k, JSON.stringify(v)); } catch (e) { toast('Не удалось сохранить данные в браузере', 'triangle-alert'); } }
+};
+function toast(msg, ic = 'check') {
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `<i data-lucide="${ic}"></i><span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el); icons(); setTimeout(() => el.remove(), 3200);
+}
+function modal(html) {
+  $('#modalRoot').innerHTML = `<div class="ovl" id="ovl"><div class="dlg" role="dialog" aria-modal="true">${html}</div></div>`;
+  icons();
+  $('#ovl').addEventListener('click', e => { if (e.target.id === 'ovl' || e.target.closest('[data-close]')) closeModal(); });
+}
+const closeModal = () => { $('#modalRoot').innerHTML = ''; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+function confirmBox(title, text, okTxt, onOk) {
+  modal(`<div class="dlg-h"><h2>${esc(title)}</h2></div><p class="mute" style="margin:0 0 18px">${esc(text)}</p>
+  <div class="btns" style="justify-content:flex-end"><button class="btn" data-close>Отмена</button><button class="btn k" id="cOk">${esc(okTxt)}</button></div>`);
+  $('#cOk').onclick = () => { closeModal(); onOk(); };
+}
+function download(name, text, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ================== СОСТОЯНИЕ ================== */
+const DEF = {name: 'Водитель', car: '', pickup: 400, perKm: 120, waitRate: 30, waitFree: 3, tiles: 'osm', geo: 'nominatim', router: 'osrm', key2gis: ''};
+const S = {
+  settings: Object.assign({}, DEF, store.get('settings', {})),
+  orders: store.get('orders', []),
+  draft: store.get('draft', null),
+  period: store.get('period', {p: 'week', from: '', to: ''}),
+  theme: store.get('themeMode', null) || (()=>{ try { return localStorage.getItem('mytaxi.theme') || 'system'; } catch (e) { return 'system'; } })()
+};
+const saveOrders = () => store.set('orders', S.orders);
+const saveSettings = () => store.set('settings', S.settings);
+const saveDraft = () => store.set('draft', S.draft);
+const demoRemoved = S.orders.filter(o => o.demo).length;   // демо-данные удаляются при открытии
+if (demoRemoved) { S.orders = S.orders.filter(o => !o.demo); store.set('orders', S.orders); }
+function defTariffs(s = {}) {
+  return {
+    taxi: {pickup: {v: num(s.pickup ?? 400), on: true}, perKm: {v: num(s.perKm ?? 120), on: true}, wait: {v: num(s.waitRate ?? 30), free: num(s.waitFree ?? 3), on: true}, min: {v: 1000, on: false}, night: {v: 20, from: 19, to: 6, on: true}},
+    delivery: {base: {v: 500, on: true}, perKm: {v: 100, on: true}, min: {v: 800, on: true}},
+    extras: [
+      {id: 'bag', name: 'Багаж', kind: 'fixed', v: 300, scope: 'taxi', on: true, night: false, from: 22, to: 6},
+      {id: 'airport', name: 'Аэропорт', kind: 'fixed', v: 500, scope: 'taxi', on: true, night: false, from: 22, to: 6},
+      {id: 'urgent', name: 'Срочная доставка', kind: 'fixed', v: 500, scope: 'delivery', on: true, night: false, from: 22, to: 6},
+      {id: 'heavy', name: 'Тяжёлый груз', kind: 'fixed', v: 300, scope: 'delivery', on: true, night: false, from: 22, to: 6}
+    ]
+  };
+}
+if (!S.settings.tariffs) { S.settings.tariffs = defTariffs(S.settings); saveSettings(); }
+function nightMigrate(T) {   // ночной тариф — отдельная настройка, не доп. начисление
+  if (!T) return;
+  const ex = (T.extras || []).find(e => e.id === 'night' || e.night);
+  if (!T.taxi.night) T.taxi.night = ex ? {v: num(ex.v), from: num(ex.from) === 22 ? 19 : num(ex.from), to: num(ex.to), on: !!ex.on} : {v: 20, from: 19, to: 6, on: true};
+  T.extras = (T.extras || []).filter(e => !(e.id === 'night' || e.night));
+}
+if (!S.settings.nightV2) {
+  nightMigrate(S.settings.tariffs);
+  if (S.draft && !S.draft.editingId && S.draft.tariff) { nightMigrate(S.draft.tariff); if (S.draft.pay) S.draft.pay.extraItems = (S.draft.pay.extraItems || []).filter(id => id !== 'night'); }
+  S.settings.nightV2 = true; saveSettings(); saveDraft();
+}
+const TT = () => S.settings.tariffs;
+const tvv = x => x && x.on ? num(x.v) : 0;
+function makeSnapshot(type) {
+  const t = JSON.parse(JSON.stringify(TT()));
+  return {takenAt: Date.now(), taxi: t.taxi, delivery: t.delivery, extras: t.extras.filter(e => e.on && (e.scope === 'both' || e.scope === type))};
+}
+function tariffTxt(o) {
+  const T = o.tariff; if (!T) return '';
+  if (typeOf(o) === 'delivery') { const d = T.delivery; return `${tvv(d.base)} ₸ + ${tvv(d.perKm)} ₸/км` + (d.min.on ? `, мин. ${money(d.min.v)}` : ''); }
+  const t = T.taxi; return `посадка ${money(tvv(t.pickup))} · ${tvv(t.perKm)} ₸/км · ` + (t.wait.on ? `${num(t.wait.v)} ₸/мин` : 'ожидание бесплатно') + (t.night && t.night.on ? ` · ночь +${num(t.night.v)}% (${pad(num(t.night.from))}:00–${pad(num(t.night.to))}:00)` : '') + (t.min.on ? ` · мин. ${money(t.min.v)}` : '');
+}
+const isNight = (ts, e) => { const h = hourOf(ts), f = num(e.from), t = num(e.to); return f <= t ? h >= f && h < t : h >= f || h < t; };
+function applyNight(d) { /* ночной тариф считается в applyAuto по времени заказа */ }
+const orderTs = d => d.startedAt || d.manualAt || Date.now();
+function tariffCard() {
+  const T = TT();
+  const sw = (attr, on, lbl) => `<label class="sw" title="${lbl}"><input type="checkbox" ${attr} ${on ? 'checked' : ''} aria-label="${lbl}"><span></span></label>`;
+  const vin = (path, v, unit) => `<div class="inp-wrap"><input class="inp num" type="number" min="0" step="any" inputmode="decimal" data-tp="${path}" value="${esc(v)}"><span class="unit">${unit}</span></div>`;
+  const row = (path, name, desc, inputs) => { const on = path.split('.').reduce((a, k) => a[k], T).on; return `<div class="trow ${on ? '' : 'off'}"><div class="tname"><b>${name}</b><span>${desc}</span></div><div class="tinps">${inputs}</div>${sw(`data-tp="${path}.on"`, on, 'Активен')}</div>`; };
+  const t = T.taxi, d = T.delivery;
+  const xrows = T.extras.map(e => `<div class="trow xrow ${e.on ? '' : 'off'}" data-x="${esc(e.id)}">
+      <input class="inp" data-xf="name" value="${esc(e.name)}" aria-label="Название тарифа">
+      <div class="tinps"><div class="inp-wrap"><input class="inp num" type="number" min="0" step="any" inputmode="decimal" data-xf="v" value="${esc(e.v)}" aria-label="Значение"><span class="unit">${e.kind === 'percent' ? '%' : '₸'}</span></div>
+        <select class="inp" data-xf="kind" aria-label="Вид"><option value="fixed" ${e.kind === 'fixed' ? 'selected' : ''}>Сумма, ₸</option><option value="percent" ${e.kind === 'percent' ? 'selected' : ''}>% от поездки</option></select>
+        <select class="inp" data-xf="scope" aria-label="Для каких заказов"><option value="taxi" ${e.scope === 'taxi' ? 'selected' : ''}>Такси</option><option value="delivery" ${e.scope === 'delivery' ? 'selected' : ''}>Доставка</option><option value="both" ${e.scope === 'both' ? 'selected' : ''}>Все заказы</option></select></div>
+      ${sw('data-xf="on"', e.on, 'Активен')}
+      <div class="xopts">
+        <span class="sp"></span><button class="btn sm red" data-act="x-del" data-id="${esc(e.id)}"><i data-lucide="trash-2"></i>Удалить</button></div>
+    </div>`).join('');
+  return `<div class="card"><div class="card-h"><h2>Тарифы</h2></div>
+    <p>Тарифы подставляются в новые заказы и фиксируются в заказе в момент создания. Если поменять тариф здесь, суммы уже сохранённых заказов не изменятся.</p>
+    <h3 class="th"><i data-lucide="car-taxi-front"></i>Такси</h3>
+    <div class="tgrp">
+      ${row('taxi.pickup', 'Посадка', 'Фиксированная сумма за заказ', vin('taxi.pickup.v', t.pickup.v, '₸'))}
+      ${row('taxi.perKm', 'Стоимость поездки', 'Пробег × тариф за километр', vin('taxi.perKm.v', t.perKm.v, '₸/км'))}
+      ${row('taxi.wait', 'Ожидание', 'Минуты ожидания × тариф', vin('taxi.wait.v', t.wait.v, '₸/мин') + vin('taxi.wait.free', t.wait.free, 'мин беспл.'))}
+      ${row('taxi.night', 'Ночной тариф', 'Надбавка к стоимости поездки в ночное время, считается автоматически', vin('taxi.night.v', T.taxi.night.v, '%') + vin('taxi.night.from', T.taxi.night.from, 'с, час') + vin('taxi.night.to', T.taxi.night.to, 'до, час'))}
+      ${row('taxi.min', 'Минимальная сумма заказа', 'Если заказ дешевле — доплата до минимума', vin('taxi.min.v', t.min.v, '₸'))}
+    </div>
+    <h3 class="th"><i data-lucide="package"></i>Доставка <span class="tag">без посадки</span></h3>
+    <div class="tgrp">
+      ${row('delivery.base', 'Базовая стоимость', 'За каждую доставку', vin('delivery.base.v', d.base.v, '₸'))}
+      ${row('delivery.perKm', 'За километр', 'Пробег × тариф', vin('delivery.perKm.v', d.perKm.v, '₸/км'))}
+      ${row('delivery.min', 'Минимальная сумма доставки', 'Доставка не дешевле этой суммы', vin('delivery.min.v', d.min.v, '₸'))}
+    </div>
+    <h3 class="th"><i data-lucide="circle-plus"></i>Дополнительные тарифы</h3>
+    <div class="tgrp">${xrows || '<p class="mute" style="margin:0">Дополнительных тарифов нет.</p>'}</div>
+    <button class="btn mt" data-act="x-add"><i data-lucide="plus"></i>Добавить тариф</button>
+  </div>`;
+}
+
+/* ================== РАСЧЁТЫ ================== */
+function waitRaw(o, now = Date.now()) { return (o.waits || []).reduce((a, w) => a + Math.max(0, (w.end || now) - w.start), 0); }
+function times(o, now = Date.now()) {
+  const wr = waitRaw(o, now);
+  const ov = o.over || {};
+  const waitMs = ov.waitMin != null && ov.waitMin !== '' ? num(ov.waitMin) * 60000 : wr;
+  const tot = o.startedAt ? (o.endedAt || now) - o.startedAt : 0;
+  const rideMs = ov.rideMin != null && ov.rideMin !== '' ? num(ov.rideMin) * 60000 : Math.max(0, tot - wr);
+  return {waitMs, rideMs, totalMs: waitMs + rideMs};
+}
+function pay(o) {
+  const p = o.pay || {};
+  const extra = num(p.extra), exp = num(p.expenses);
+  if (typeOf(o) === 'delivery') {
+    const delivery = num(p.delivery), tips = num(p.tips), gross = delivery + extra + tips;   // посадка в доставке не применяется
+    return {pickup: 0, ride: 0, night: 0, wait: 0, min: 0, delivery, tips, extra, exp, gross, net: gross - exp};
+  }
+  const pickup = num(p.pickup), ride = num(p.ride), wait = num(p.wait), min = num(p.minTopup), night = num(p.night);
+  const gross = pickup + ride + night + wait + extra + min;      // посадка учитывается один раз
+  return {pickup, ride, night, wait, min, delivery: 0, tips: 0, extra, exp, gross, net: gross - exp};
+}
+const orderAt = o => o.startedAt || o.manualAt || o.createdAt;
+const typeOf = o => o.type || 'taxi';
+const isDel = o => typeOf(o) === 'delivery';
+const isCancelled = o => isDel(o) && o.status === 'cancelled';
+const typeMatch = o => !S.period.t || S.period.t === 'all' || typeOf(o) === S.period.t;
+const DT = {food: 'Еда', parcel: 'Посылка', docs: 'Документы', goods: 'Товары', flowers: 'Цветы', other: 'Другое'};
+const DS = [['new', 'Новый заказ'], ['to_sender', 'Направляюсь к отправителю'], ['picked', 'Забрал заказ'], ['transit', 'В пути'], ['arrived', 'Прибыл к получателю'], ['delivered', 'Доставлено'], ['cancelled', 'Отменено']];
+const DSL = Object.fromEntries(DS);
+function normalize(d) {
+  d.type = d.type || 'taxi'; d.status = d.status || 'new'; d.statusLog = d.statusLog || []; if (d.title == null) d.title = ''; d.dtype = d.dtype || 'parcel';
+  d.pay = d.pay || {}; const p = d.pay; if (p.delivery == null) p.delivery = 0; if (p.tips == null) p.tips = 0; d.over = d.over || {rideMin: null, waitMin: null};
+  d.route = d.route || {legs: [], total: 0, geometry: null, source: null, error: null}; d.waits = d.waits || []; d.points = d.points || [pt('start'), pt('finish')];
+  p.extraItems = (p.extraItems || []).filter(id => id !== 'night' || (d.tariff && d.tariff.extras.some(e => e.id === 'night'))); p.extraOff = p.extraOff || []; if (p.night == null) p.night = 0; if (p.minTopup == null) p.minTopup = 0;
+  if (!d.tariff) {   // заказ из старой версии: фиксируем текущий тариф, но суммы не пересчитываем
+    d.tariff = makeSnapshot(d.type);
+    if (d.editingId) Object.assign(p, {rideAuto: false, waitAuto: false, extraAuto: false, minAuto: false, deliveryAuto: false});
+  }
+  if (p.extraAuto == null) p.extraAuto = !num(p.extra);
+  if (p.minAuto == null) p.minAuto = !d.editingId;
+  if (p.deliveryAuto == null) p.deliveryAuto = !d.editingId && !num(p.delivery);
+}
+function waitCostAuto(o) {
+  const w = (o.tariff || makeSnapshot(typeOf(o))).taxi.wait; if (!w.on) return 0;
+  const min = times(o).waitMs / 60000;
+  return Math.round(Math.max(0, min - num(w.free)) * num(w.v));
+}
+function periodRange(p, from, to) {
+  const t = dayKey(Date.now());
+  switch (p) {
+    case 'today': return [t, t];
+    case 'yesterday': { const y = addDays(t, -1); return [y, y]; }
+    case 'week': return [addDays(t, -6), t];
+    case 'month': return [addDays(t, -29), t];
+    case 'q': return [addDays(t, -89), t];
+    case 'custom': return [from || addDays(t, -6), to || t];
+    default: return [null, null];
+  }
+}
+function inRange(o, r) { if (!r[0]) return true; const k = dayKey(orderAt(o)); return k >= r[0] && k <= r[1]; }
+function prevRange(r) {
+  if (!r[0]) return null;
+  const days = Math.round((Date.parse(r[1]) - Date.parse(r[0])) / 864e5) + 1;
+  return [addDays(r[0], -days), addDays(r[0], -1)];
+}
+function stats(list) {
+  const s = {n: 0, cancelled: 0, gross: 0, net: 0, km: 0, rideMs: 0, waitMs: 0, totalMs: 0, pickup: 0, ride: 0, wait: 0, delivery: 0, tips: 0, extra: 0, exp: 0, stops: 0, best: null, cheap: null};
+  list.forEach(o => {
+    if (isCancelled(o)) { s.cancelled++; return; }
+    const t = times(o), p = pay(o); s.n++;
+    s.gross += p.gross; s.net += p.net; s.km += num(o.km); s.rideMs += t.rideMs; s.waitMs += t.waitMs; s.totalMs += t.totalMs;
+    s.pickup += p.pickup; s.ride += p.ride + p.min; s.night = (s.night || 0) + p.night; s.wait += p.wait; s.delivery += p.delivery; s.tips += p.tips; s.extra += p.extra; s.exp += p.exp;
+    s.stops += (o.points || []).filter(x => x.role === 'stop').length;
+    if (!s.best || p.gross > pay(s.best).gross) s.best = o;
+    if (!s.cheap || p.gross < pay(s.cheap).gross) s.cheap = o;
+  });
+  s.perKm = s.km ? s.gross / s.km : 0;
+  s.avg = s.n ? s.gross / s.n : 0;
+  s.perHour = s.totalMs ? s.gross / (s.totalMs / 36e5) : 0;
+  s.avgKm = s.n ? s.km / s.n : 0;
+  s.avgRide = s.n ? s.rideMs / s.n : 0;
+  s.avgWait = s.n ? s.waitMs / s.n : 0;
+  return s;
+}
+const ptLabel = (o, p) => { if (p.role === 'start') return 'А'; if (p.role === 'finish') return 'Б'; return String(o.points.filter(x => x.role === 'stop').indexOf(p) + 1); };
+const ptTitle = (o, p) => p.role === 'start' ? (isDel(o) ? 'Точка А' : 'Старт') : p.role === 'finish' ? (isDel(o) ? 'Точка Б' : 'Финиш') : 'Остановка ' + ptLabel(o, p);
+const shortName = n => (n || '').split(',').slice(0, 2).join(',').trim();
+const routeTxt = o => { const a = o.points[0], b = o.points[o.points.length - 1]; return (shortName(a?.name) || 'Старт') + ' → ' + (shortName(b?.name) || 'Финиш'); };
+
+/* ================== ТЕМА ================== */
+const mq = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const dark = S.theme === 'dark' || (S.theme === 'system' && mq.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === S.theme));
+  if (route === 'stats') renderCharts();
+}
+function setTheme(m) { S.theme = m; try { localStorage.setItem('mytaxi.theme', m); } catch (e) {} applyTheme(); if (route === 'prefs') renderPrefs(); }
+mq.addEventListener('change', () => { if (S.theme === 'system') applyTheme(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-theme-set]'); if (b) setTheme(b.dataset.themeSet); });
+
+/* ================== НАВИГАЦИЯ ================== */
+let route = 'stats';
+const ROUTES = ['stats', 'new', 'orders', 'prefs'];
+function go() {
+  const h = location.hash.slice(1);
+  route = ROUTES.includes(h) ? h : 'stats';
+  ROUTES.forEach(r => $('#page-' + r).classList.toggle('hide', r !== route));
+  document.querySelectorAll('[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === route));
+  window.scrollTo(0, 0);
+  if (route === 'stats') renderDash();
+  if (route === 'new') openEditor();
+  if (route === 'orders') renderOrders();
+  if (route === 'prefs') renderPrefs();
+  icons();
+}
+window.addEventListener('hashchange', go);
+function header() {
+  $('#topDate').textContent = fLong.format(new Date());
+  const n = (S.settings.name || 'В').trim();
+  $('#ava').textContent = n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'В';
+}
+
+/* ================== ДАШБОРД ================== */
+let charts = [];
+function filtered() { return S.orders.filter(o => typeMatch(o) && inRange(o, periodRange(S.period.p, S.period.from, S.period.to))); }
+function renderDash() {
+  const P = S.period; P.t = P.t || 'all';
+  document.querySelectorAll('#periods .chip').forEach(c => c.classList.toggle('on', c.dataset.p === P.p));
+  document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c.dataset.t === P.t));
+  $('#rangeBox').classList.toggle('hide', P.p !== 'custom');
+  const r = periodRange(P.p, P.from, P.to);
+  if (P.p === 'custom') { $('#rFrom').value = r[0]; $('#rTo').value = r[1]; }
+  $('#periodLbl').textContent = (r[0] ? (r[0] === r[1] ? keyLabel(r[0]) : keyLabel(r[0]) + ' — ' + keyLabel(r[1])) : 'За всё время') + ' · ' + {all: 'все заказы', taxi: 'только такси', delivery: 'только доставка'}[P.t];
+  const list = filtered(); const s = stats(list);
+  const pr = prevRange(r); const ps = pr ? stats(S.orders.filter(o => typeMatch(o) && inRange(o, pr))) : null;
+  const delta = (a, b) => { if (!ps || !b) return ''; const d = Math.round((a - b) / b * 100); return `<span class="delta ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}%</span>`; };
+  if (!S.orders.length) {
+    $('#dash').innerHTML = `<div class="card empty"><div class="big-ic"><i data-lucide="car-taxi-front"></i></div>
+      <h2>Пока нет ни одного заказа</h2><p class="mute" style="margin:0;max-width:420px">Добавьте первый заказ такси или доставки — статистика посчитается автоматически. </p>
+      <div class="btns" style="justify-content:center"><a class="btn y" href="#new"><i data-lucide="plus"></i>Новый заказ</a></div></div>`;
+    icons(); return;
+  }
+  const card = (ic, lbl, val, extra = '', hero = '') => `<div class="card stat ${hero}"><div class="ic"><i data-lucide="${ic}"></i></div>${extra}<div class="lbl">${lbl}</div><div class="val num">${val}</div></div>`;
+  const bestTxt = o => o ? `<b class="num">${money(pay(o).gross)}</b>` : '<b>—</b>';
+  const R2 = (l, v) => `<div class="row"><span class="l">${l}</span><b class="num">${v}</b></div>`;
+  const all = S.orders.filter(o => inRange(o, r));
+  const st = stats(all.filter(o => typeOf(o) === 'taxi')), sd = stats(all.filter(o => typeOf(o) === 'delivery'));
+  const cntLbl = P.t === 'delivery' ? 'Количество доставок' : P.t === 'taxi' ? 'Количество поездок' : 'Количество заказов';
+  $('#dash').innerHTML = `
+  <div class="grid g4">
+    ${card('wallet', 'Общий доход', money(s.gross), delta(s.gross, ps && ps.gross), 'hero')}
+    ${card('receipt', cntLbl, s.n, delta(s.n, ps && ps.n))}
+    ${card('route', 'Общий пробег', km1(s.km))}
+    ${card('gauge', 'Средняя стоимость 1 км', s.km ? money(s.perKm) : '—')}
+    ${card('banknote', 'Средний чек', money(s.avg))}
+    ${card('clock', 'Доход за час', s.totalMs ? money(s.perHour) : '—')}
+    ${card('car-front', P.t === 'delivery' ? 'Время в пути' : 'Общее время поездок', dur(s.rideMs))}
+    ${card('hourglass', 'Общее время ожидания', dur(s.waitMs))}
+  </div>
+  <div class="grid g2 mt">
+    <div class="card split ${P.t === 'delivery' ? 'dim' : ''}"><div class="card-h"><span class="tbadge taxi"><i data-lucide="car-taxi-front"></i></span><h2>Такси</h2><span class="sp"></span><b class="num" style="font-size:20px">${money(st.gross)}</b></div><div class="rows">
+      ${R2('Количество поездок', st.n)}${R2('Общий пробег', km1(st.km))}${R2('Средний чек', money(st.avg))}${R2('Средний доход за 1 км', st.km ? money(st.perKm) : '—')}${R2('Сумма посадок', money(st.pickup))}${R2('Общее время поездок', dur(st.totalMs))}${R2('Расходы', money(st.exp))}${R2('Чистый доход', money(st.net))}
+    </div></div>
+    <div class="card split ${P.t === 'taxi' ? 'dim' : ''}"><div class="card-h"><span class="tbadge del"><i data-lucide="package"></i></span><h2>Доставка</h2><span class="sp"></span><b class="num" style="font-size:20px">${money(sd.gross)}</b></div><div class="rows">
+      ${R2('Количество доставок', sd.n + (sd.cancelled ? ` <span class="tag">отменено ${sd.cancelled}</span>` : ''))}${R2('Общий доход от доставок', money(sd.gross))}${R2('Общий пробег доставок', km1(sd.km))}${R2('Средняя стоимость доставки', money(sd.avg))}${R2('Средний доход за километр', sd.km ? money(sd.perKm) : '—')}${R2('Общее время доставки', dur(sd.totalMs))}${R2('Общие расходы на доставку', money(sd.exp))}${R2('Чаевые', money(sd.tips))}
+    </div></div>
+  </div>
+  <div class="grid g21 mt">
+    <div class="card"><div class="card-h"><h2>Доход</h2><span class="sp"></span><span class="mute" style="font-size:13px" id="chGran"></span></div><div class="fig"><canvas id="chIncome"></canvas></div></div>
+    <div class="card"><div class="card-h"><h2>Из чего складывается доход</h2></div><div class="fig"><canvas id="chParts"></canvas></div></div>
+  </div>
+  <div class="grid g21 mt">
+    <div class="card"><div class="card-h"><h2>Подробно</h2></div>
+      <div class="grid g2" style="gap:0 28px"><div class="rows">
+        <div class="row"><span class="l"><i data-lucide="armchair"></i>Сумма посадок</span><b class="num">${money(s.pickup)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="route"></i>Стоимость поездок</span><b class="num">${money(s.ride)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="moon"></i>Ночной тариф</span><b class="num">${money(s.night || 0)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="package"></i>Стоимость доставок</span><b class="num">${money(s.delivery)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="hourglass"></i>Сумма ожидания</span><b class="num">${money(s.wait)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="circle-plus"></i>Доп. начисления</span><b class="num">${money(s.extra)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="heart-handshake"></i>Чаевые</span><b class="num">${money(s.tips)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="fuel"></i>Расходы</span><b class="num">−${money(s.exp)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="piggy-bank"></i>Чистый доход</span><b class="num" style="font-size:17px">${money(s.net)}</b></div>
+      </div><div class="rows">
+        <div class="row"><span class="l"><i data-lucide="trophy"></i>Самый прибыльный</span>${bestTxt(s.best)}</div>
+        <div class="row"><span class="l"><i data-lucide="circle-arrow-down"></i>Самый дешёвый</span>${bestTxt(s.cheap)}</div>
+        <div class="row"><span class="l"><i data-lucide="ruler"></i>Средняя дистанция</span><b class="num">${km1(s.avgKm)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="timer"></i>Среднее время в пути</span><b class="num">${dur(s.avgRide)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="hourglass"></i>Среднее ожидание</span><b class="num">${dur(s.avgWait)}</b></div>
+        <div class="row"><span class="l"><i data-lucide="map-pinned"></i>Остановок</span><b class="num">${s.stops}</b></div>
+        <div class="row"><span class="l"><i data-lucide="ban"></i>Отменённых доставок</span><b class="num">${s.cancelled}</b></div>
+      </div></div>
+    </div>
+    <div class="card"><div class="card-h"><h2>Заказы по часам</h2></div><div class="fig sm"><canvas id="chHours"></canvas></div></div>
+  </div>
+  <div class="card mt"><div class="card-h"><h2>Последние заказы</h2><span class="sp"></span><a class="btn sm" href="#orders">Все заказы<i data-lucide="chevron-right"></i></a></div>
+    ${list.length ? `<div class="olist">${list.slice().sort((a, b) => orderAt(b) - orderAt(a)).slice(0, 6).map(oItem).join('')}</div>` : '<p class="mute" style="margin:0">За выбранный период заказов нет.</p>'}
+  </div>`;
+  icons(); renderCharts();
+}
+function oItem(o) {
+  const t = times(o), p = pay(o), at = orderAt(o), isD = typeOf(o) === 'delivery';
+  const stops = o.points.filter(x => x.role === 'stop').length;
+  const title = isD && o.title ? o.title : routeTxt(o);
+  return `<button class="oi" data-act="view" data-id="${esc(o.id)}">
+    <span class="badge ${isD ? 'del' : 'taxi'}" title="${isD ? 'Доставка' : 'Такси'}"><i data-lucide="${isD ? 'package' : 'car-taxi-front'}"></i></span>
+    <span><span class="rt" style="display:block">${esc(title)}</span>
+      <span class="meta"><span class="tag ${isD ? 'k' : 'y'}">${isD ? 'Доставка' + (o.dtype ? ' · ' + esc(DT[o.dtype] || '') : '') : 'Такси'}</span><span class="num">${esc(fDT.format(new Date(at)))}</span><span class="num">${km1(o.km)}</span><span class="num">${dur(t.totalMs)}</span>${stops ? `<span>${stops} ост.</span>` : ''}${isCancelled(o) ? '<span class="tag red">отменено</span>' : ''}${o.demo ? '<span class="tag">демо</span>' : ''}</span></span>
+    <span class="sum num" ${isCancelled(o) ? 'style="text-decoration:line-through;opacity:.5"' : ''}>${money(p.gross)}</span></button>`;
+}
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function renderCharts() {
+  charts.forEach(c => c.destroy()); charts = [];
+  if (!window.Chart || !$('#chIncome')) return;
+  const ink = cssVar('--ink'), mute = cssVar('--mute'), line = cssVar('--line'), acc = cssVar('--acc');
+  Chart.defaults.font.family = 'Manrope, system-ui, sans-serif'; Chart.defaults.color = mute;
+  const list = filtered().filter(o => !isCancelled(o)); let r = periodRange(S.period.p, S.period.from, S.period.to);
+  if (!r[0]) { const ks = list.map(o => dayKey(orderAt(o))).sort(); r = ks.length ? [ks[0], ks[ks.length - 1]] : [dayKey(Date.now()), dayKey(Date.now())]; }
+  const days = Math.round((Date.parse(r[1]) - Date.parse(r[0])) / 864e5) + 1;
+  const byMonth = days > 92;
+  const labels = [], keys = [], gT = {}, gD = {}, n = {};
+  if (byMonth) { let k = r[0].slice(0, 7); const end = r[1].slice(0, 7); while (k <= end) { keys.push(k); labels.push(new Date(k + '-15T12:00:00Z').toLocaleDateString('ru-RU', {month: 'short', year: '2-digit'})); const [y, m] = k.split('-').map(Number); k = m === 12 ? (y + 1) + '-01' : y + '-' + pad(m + 1); } }
+  else { for (let i = 0; i < days; i++) { const k = addDays(r[0], i); keys.push(k); labels.push(keyLabel(k)); } }
+  list.forEach(o => { const k = byMonth ? dayKey(orderAt(o)).slice(0, 7) : dayKey(orderAt(o)); const p = pay(o); const g = typeOf(o) === 'delivery' ? gD : gT; g[k] = (g[k] || 0) + p.gross; n[k] = (n[k] || 0) + p.net; });
+  $('#chGran').textContent = byMonth ? 'по месяцам' : 'по дням';
+  const tip = {backgroundColor: ink, titleColor: cssVar('--bg'), bodyColor: cssVar('--bg'), padding: 10, cornerRadius: 10, displayColors: true, callbacks: {label: c => ' ' + c.dataset.label + ': ' + money(c.parsed.y ?? c.parsed)}};
+  const axes = {x: {stacked: true, grid: {display: false}, ticks: {maxRotation: 0, autoSkipPadding: 12}}, y: {stacked: true, grid: {color: line}, border: {display: false}, ticks: {callback: v => v >= 1000 ? (v / 1000) + 'к' : v}}};
+  const ds = [];
+  if (keys.some(k => gT[k])) ds.push({label: 'Такси', data: keys.map(k => gT[k] || 0), backgroundColor: acc, borderRadius: 6, maxBarThickness: 34, stack: 'g', order: 2});
+  if (keys.some(k => gD[k])) ds.push({label: 'Доставка', data: keys.map(k => gD[k] || 0), backgroundColor: '#8a8a93', borderRadius: 6, maxBarThickness: 34, stack: 'g', order: 3});
+  ds.push({label: 'Чистый', data: keys.map(k => n[k] || 0), type: 'line', stack: 'net', borderColor: ink, backgroundColor: ink, pointRadius: days > 31 ? 0 : 3, tension: .35, borderWidth: 2, order: 1});
+  charts.push(new Chart($('#chIncome'), {type: 'bar', data: {labels, datasets: ds}, options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false}, plugins: {legend: {labels: {usePointStyle: true, boxWidth: 8}}, tooltip: tip}, scales: axes}}));
+  const s = stats(list);
+  const parts = [['Посадка', s.pickup, ink], ['Поездки', s.ride, acc], ['Ночной тариф', s.night || 0, '#3b3b42'], ['Доставки', s.delivery, '#8a8a93'], ['Ожидание', s.wait, '#c9a400'], ['Доп. начисления', s.extra, line], ['Чаевые', s.tips, '#5b5b63']].filter(x => x[1] > 0);
+  charts.push(new Chart($('#chParts'), {type: 'doughnut', data: {labels: parts.map(x => x[0]), datasets: [{data: parts.map(x => x[1]), backgroundColor: parts.map(x => x[2]), borderColor: cssVar('--card'), borderWidth: 3}]},
+    options: {maintainAspectRatio: false, cutout: '66%', plugins: {legend: {position: 'bottom', labels: {usePointStyle: true, boxWidth: 8, padding: 12}}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.label + ': ' + money(c.parsed) + (s.gross ? ' (' + Math.round(c.parsed / s.gross * 100) + '%)' : '')}})}}}));
+  const hrs = Array(24).fill(0); list.forEach(o => hrs[hourOf(orderAt(o))]++);
+  charts.push(new Chart($('#chHours'), {type: 'bar', data: {labels: hrs.map((_, i) => pad(i)), datasets: [{label: 'Заказов', data: hrs, backgroundColor: hrs.map(v => v === Math.max(...hrs) && v ? acc : cssVar('--card2')), borderRadius: 5}]},
+    options: {maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {title: c => c[0].label + ':00', label: c => ' Заказов: ' + c.parsed.y}})}, scales: {x: {grid: {display: false}, ticks: {autoSkipPadding: 6, maxRotation: 0}}, y: {grid: {color: line}, border: {display: false}, ticks: {precision: 0}}}}}));
+}
+$('#types').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.period.t = c.dataset.t; store.set('period', S.period); renderDash(); });
+$('#periods').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.period.p = c.dataset.p; store.set('period', S.period); renderDash(); });
+['#rFrom', '#rTo'].forEach(id => $(id).addEventListener('change', () => { S.period.from = $('#rFrom').value; S.period.to = $('#rTo').value; if (S.period.from > S.period.to) [S.period.from, S.period.to] = [S.period.to, S.period.from]; store.set('period', S.period); renderDash(); }));
+
+/* ================== ПРОВАЙДЕРЫ КАРТ ================== */
+const Tiles = {
+  osm: {url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', opt: {maxZoom: 19, attribution: '© OpenStreetMap'}},
+  '2gis': {url: 'https://tile{s}.maps.2gis.com/tiles?x={x}&y={y}&z={z}&v=1', opt: {maxZoom: 18, subdomains: '0123', attribution: '© 2ГИС'}}
+};
+const Geo = {
+  async nominatim(q, c) {
+    const u = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=ru&countrycodes=kz&q=${encodeURIComponent(q)}` + (c ? `&viewbox=${c.lng - .4},${c.lat + .3},${c.lng + .4},${c.lat - .3}` : '');
+    const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+    return (await r.json()).map(x => ({name: x.name || x.display_name.split(',')[0], full: x.display_name, lat: +x.lat, lng: +x.lon}));
+  },
+  async nominatimRev(lat, lng) {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ru&lat=${lat}&lon=${lng}`);
+    if (!r.ok) throw new Error(r.status); const x = await r.json(); const a = x.address || {};
+    const street = [a.road || a.pedestrian || a.neighbourhood, a.house_number].filter(Boolean).join(', ');
+    return [x.name && x.name !== a.road ? x.name : '', street, a.city || a.town || a.village].filter(Boolean).join(', ') || x.display_name;
+  },
+  async ['2gis'](q, c) {
+    const k = S.settings.key2gis; if (!k) throw new Error('nokey');
+    const r = await fetch(`https://catalog.api.2gis.com/3.0/items?q=${encodeURIComponent(q)}&fields=items.point,items.address_name&page_size=6&locale=ru_KZ` + (c ? `&location=${c.lng},${c.lat}` : '') + `&key=${encodeURIComponent(k)}`);
+    const j = await r.json(); return ((j.result && j.result.items) || []).filter(x => x.point).map(x => ({name: x.name, full: [x.name, x.address_name].filter(Boolean).join(', '), lat: x.point.lat, lng: x.point.lon}));
+  },
+  async ['2gisRev'](lat, lng) {
+    const k = S.settings.key2gis; if (!k) throw new Error('nokey');
+    const r = await fetch(`https://catalog.api.2gis.com/3.0/items/geocode?lat=${lat}&lon=${lng}&fields=items.address_name&locale=ru_KZ&key=${encodeURIComponent(k)}`);
+    const j = await r.json(); const x = j.result && j.result.items && j.result.items[0]; if (!x) throw new Error('empty');
+    return x.full_name || [x.name, x.address_name].filter(Boolean).join(', ');
+  }
+};
+const Routers = {
+  async osrm(pts) {
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${pts.map(p => p.lng + ',' + p.lat).join(';')}?overview=full&geometries=geojson`);
+    if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json();
+    if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error(j.code || 'no route');
+    const rt = j.routes[0];
+    return {legs: rt.legs.map(l => l.distance), total: rt.distance, geometry: rt.geometry.coordinates.map(c => [c[1], c[0]]), source: 'OSRM (OpenStreetMap)'};
+  },
+  async ['2gis'](pts) {
+    const k = S.settings.key2gis; if (!k) throw new Error('Нет ключа 2ГИС');
+    const one = async (a, b) => {
+      const r = await fetch(`https://routing.api.2gis.com/routing/7.0.0/global?key=${encodeURIComponent(k)}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({points: [{type: 'stop', lon: a.lng, lat: a.lat}, {type: 'stop', lon: b.lng, lat: b.lat}], transport: 'driving', route_mode: 'fastest', output: 'detailed', locale: 'ru'})});
+      const j = await r.json(); const x = j.result && j.result[0]; if (!x || !x.total_distance) throw new Error('2ГИС: маршрут не найден');
+      const geom = [];
+      try { (x.maneuvers || []).forEach(m => ((m.outcoming_path && m.outcoming_path.geometry) || []).forEach(g => { const s = (g.selection || '').match(/\(([^)]+)\)/); if (s) s[1].split(',').forEach(pq => { const [lo, la] = pq.trim().split(/\s+/).map(Number); if (isFinite(la)) geom.push([la, lo]); }); })); } catch (e) {}
+      return {d: x.total_distance, geom};
+    };
+    const legs = []; for (let i = 0; i < pts.length - 1; i++) legs.push(await one(pts[i], pts[i + 1]));
+    const geometry = legs.flatMap(l => l.geom);
+    return {legs: legs.map(l => l.d), total: legs.reduce((a, l) => a + l.d, 0), geometry: geometry.length ? geometry : null, source: '2ГИС'};
+  }
+};
+
+/* ================== РЕДАКТОР ЗАКАЗА ================== */
+let map = null, tileLayer = null, mkLayer = null, routeLine = null, meMarker = null, pick = null, sugg = {}, routeSeq = 0, routeTimer = null, qTimer = {}, routeBusy = false;
+const pt = role => ({id: uid(), role, name: '', lat: null, lng: null, arrivedAt: null});
+function newDraft(type = 'taxi') {
+  const tariff = makeSnapshot(type);
+  const d = {id: uid(), type, tariff, createdAt: Date.now(), startedAt: null, rideAt: null, endedAt: null, manualAt: null, editingId: null,
+    title: '', dtype: 'parcel', status: 'new', statusLog: [],
+    points: [pt('start'), pt('finish')], waits: [], waitPaused: false,
+    route: {legs: [], total: 0, geometry: null, source: null, error: null}, km: 0, kmManual: false,
+    over: {rideMin: null, waitMin: null},
+    pay: {pickup: type === 'taxi' ? tvv(tariff.taxi.pickup) : 0, ride: 0, rideAuto: true, wait: 0, waitAuto: true, delivery: 0, deliveryAuto: true, tips: 0,
+      extra: 0, extraAuto: true, extraItems: [], extraOff: [], extraNote: '', extraNoteManual: false, minAuto: true, minTopup: 0, expenses: 0, expensesNote: '', method: 'cash'}, note: ''};
+  applyNight(d);
+  return d;
+}
+const D = () => S.draft;
+function openEditor() {
+  if (!S.draft) { S.draft = newDraft(); saveDraft(); }
+  normalize(S.draft);
+  if (!S.draft.editingId && !S.draft.endedAt) { applyNight(S.draft); applyAuto(S.draft); saveDraft(); }
+  $('#edTitle').textContent = S.draft.editingId ? 'Редактирование заказа' : (isDel(S.draft) ? 'Новая доставка' : 'Новый заказ');
+  $('#saveTxt').textContent = S.draft.editingId ? 'Сохранить изменения' : (isDel(S.draft) ? 'Сохранить доставку' : 'Сохранить заказ');
+  initMap(); renderEditor();
+  setTimeout(() => { if (map) { map.invalidateSize(); fitMap(); } }, 60);
+}
+function renderEditor() { renderType(); renderStatus(); renderInfo(); renderPoints(); renderDist(); renderTime(); renderPay(); syncMap(); icons(); }
+function renderType() {
+  const d = D(), del = isDel(d);
+  document.querySelectorAll('#typeSeg [data-type]').forEach(b => b.classList.toggle('on', b.dataset.type === typeOf(d)));
+  $('#edSub').textContent = del ? 'Получение, маршрут, статусы, ожидание и оплата доставки' : 'Посадка, маршрут, ожидание и оплата — всё в одном месте';
+  $('#markA').textContent = del ? 'Отметить А' : 'Отметить СТАРТ'; $('#markB').textContent = del ? 'Отметить Б' : 'Отметить ФИНИШ';
+}
+const waitState = d => { const l = d.waits[d.waits.length - 1]; if (l && !l.end) return 'run'; return d.waitPaused ? 'pause' : 'none'; };
+function curPoint(d) { const a = d.points.filter(p => p.arrivedAt); return a.length ? a[a.length - 1] : d.points[0]; }
+function nextPoint(d) { return d.points.find((p, i) => i > 0 && !p.arrivedAt); }
+function pointWait(d, id, now = Date.now()) { return d.waits.filter(w => w.pointId === id).reduce((a, w) => a + ((w.end || now) - w.start), 0); }
+
+function renderStatus() {
+  const d = D(), ws = waitState(d), nx = nextPoint(d), cp = curPoint(d);
+  if (isDel(d)) return renderStatusDel(d, ws, nx, cp);
+  let chip = 'Не начат', where = 'Отметьте старт и нажмите «Начать поездку». Можно заполнить заказ и вручную.';
+  if (d.endedAt) { chip = 'Завершён'; where = 'Проверьте оплату и сохраните заказ'; }
+  else if (ws === 'run') { chip = 'Ожидание'; where = 'Ждём: ' + ptTitle(d, cp) + (cp.name ? ' · ' + shortName(cp.name) : ''); }
+  else if (ws === 'pause') { chip = 'Ожидание на паузе'; where = ptTitle(d, cp); }
+  else if (d.rideAt) { chip = 'В пути'; where = nx ? 'Едем: ' + ptTitle(d, nx) + (nx.name ? ' · ' + shortName(nx.name) : '') : 'На финише'; }
+  else if (d.startedAt) { chip = 'На посадке'; where = 'Пассажир ещё не сел'; }
+  let b = '';
+  if (!d.endedAt) {
+    if (!d.rideAt) b += `<button class="btn y" data-act="ride"><i data-lucide="play"></i>Начать поездку</button>`;
+    else if (nx) b += `<button class="btn y" data-act="arrive"><i data-lucide="map-pin-check"></i>Прибыл${nx.role === 'finish' ? ' на финиш' : ': ' + ptTitle(d, nx).toLowerCase()}</button>`;
+    b += waitBtns(ws);
+    if (d.startedAt) b += `<button class="btn" data-act="finish"><i data-lucide="flag"></i>Завершить заказ</button>`;
+  } else b += `<button class="btn" data-act="reopen"><i data-lucide="undo-2"></i>Продолжить заказ</button>`;
+  statusBox(chip, where, ws, b);
+}
+function waitBtns(ws) {
+  if (ws === 'none') return `<button class="btn" data-act="w-start"><i data-lucide="hourglass"></i>Начать ожидание</button>`;
+  if (ws === 'run') return `<button class="btn" data-act="w-pause"><i data-lucide="pause"></i>Пауза</button><button class="btn" data-act="w-end"><i data-lucide="square"></i>Завершить ожидание</button>`;
+  return `<button class="btn" data-act="w-resume"><i data-lucide="play"></i>Продолжить</button><button class="btn" data-act="w-end"><i data-lucide="square"></i>Завершить ожидание</button>`;
+}
+function statusBox(chip, where, ws, b) {
+  $('#edStatus').innerHTML = `<div class="status">
+    <div class="st-h"><span class="st-chip">${esc(chip)}</span><span class="st-pt">${esc(where)}</span></div>
+    <div class="timers">
+      <div class="timer"><span>Всего</span><b data-t="total">00:00:00</b></div>
+      <div class="timer"><span>В пути</span><b data-t="ride">00:00:00</b></div>
+      <div class="timer ${ws === 'run' ? 'on' : ''}"><span>Ожидание</span><b data-t="wait">00:00:00</b></div>
+    </div>
+    <div class="ctrls">${b}</div></div>`;
+  tick(); icons();
+}
+const DNEXT = {new: 'to_sender', to_sender: 'picked', picked: 'transit', transit: 'arrived', arrived: 'delivered'};
+const DNEXT_IC = {to_sender: 'navigation', picked: 'package-check', transit: 'truck', arrived: 'map-pin-check', delivered: 'circle-check'};
+function renderStatusDel(d, ws, nx, cp) {
+  const s = d.status || 'new', A = d.points[0];
+  let where = {new: 'Отметьте точки А и Б, затем нажмите «Направляюсь к отправителю»', to_sender: 'Едем за товаром' + (A.name ? ': ' + shortName(A.name) : ''), picked: 'Товар у вас', transit: nx ? 'Едем: ' + ptTitle(d, nx) + (nx.name ? ' · ' + shortName(nx.name) : '') : 'Едем к получателю', arrived: 'У получателя', delivered: 'Проверьте оплату и сохраните доставку', cancelled: 'Доставка отменена'}[s];
+  if (ws === 'run') where = 'Ожидание: ' + ptTitle(d, cp) + (cp.name ? ' · ' + shortName(cp.name) : '');
+  let b = '';
+  if (!d.endedAt) {
+    const nxS = DNEXT[s];
+    if (nxS) b += `<button class="btn y" data-act="dnext"><i data-lucide="${DNEXT_IC[nxS]}"></i>${DSL[nxS]}</button>`;
+    if ((s === 'picked' || s === 'transit') && nx && nx.role === 'stop') b += `<button class="btn" data-act="arrive"><i data-lucide="map-pin-check"></i>Прибыл: ${ptTitle(d, nx).toLowerCase()}</button>`;
+    if (s !== 'new') b += waitBtns(ws);
+    b += `<button class="btn" data-act="dcancel"><i data-lucide="ban"></i>Отменить</button>`;
+  } else b += `<button class="btn" data-act="reopen"><i data-lucide="undo-2"></i>Вернуть в работу</button>`;
+  statusBox(DSL[s], where, ws, b);
+}
+function setStatus(d, s) {
+  const now = Date.now(), A = d.points[0], B = d.points[d.points.length - 1];
+  closeWait(d, now); d.waitPaused = false;
+  d.status = s; d.statusLog = d.statusLog || []; d.statusLog.push({s, at: now});
+  if (s !== 'new') { d.startedAt = d.startedAt || now; d.manualAt = null; }
+  if (s === 'picked' || s === 'transit') A.arrivedAt = A.arrivedAt || now;
+  if (s === 'transit') d.rideAt = d.rideAt || now;
+  if (s === 'arrived' || s === 'delivered') B.arrivedAt = B.arrivedAt || now;
+  if (s === 'delivered' || s === 'cancelled') d.endedAt = now; else d.endedAt = null;
+  applyNight(d); commit();
+}
+function phases(o, now = Date.now()) {
+  const at = s => { const e = (o.statusLog || []).find(x => x.s === s); return e ? e.at : null; };
+  const A = o.points[0], B = o.points[o.points.length - 1];
+  const waitA = pointWait(o, A.id, now), waitB = pointWait(o, B.id, now), waitStops = waitRaw(o, now) - waitA - waitB;
+  const start = at('to_sender') || o.startedAt, picked = at('picked'), arrived = at('arrived') || B.arrivedAt, end = o.endedAt || now;
+  const toPickup = start ? Math.max(0, (picked || (o.endedAt ? end : now)) - start - waitA) : 0;
+  const drive = picked ? Math.max(0, (arrived || end) - picked - waitStops) : 0;
+  return {toPickup, waitA, drive, waitB, waitStops, total: times(o, now).totalMs};
+}
+function tick() {
+  const d = D(); if (!d || route !== 'new') return;
+  const t = times(d), set = (k, v) => { const e = document.querySelector(`[data-t="${k}"]`); if (e) e.textContent = v; };
+  set('total', hms(t.totalMs)); set('ride', hms(t.rideMs)); set('wait', hms(t.waitMs));
+  d.points.forEach(p => set('pw-' + p.id, hms(pointWait(d, p.id))));
+  set('m-ride', dur(t.rideMs)); set('m-wait', dur(t.waitMs)); set('m-total', dur(t.totalMs));
+  if (isDel(d)) { const ph = phases(d); Object.keys(ph).forEach(k => set('ph-' + k, hms(ph[k]))); }
+  else if (waitState(d) === 'run' && d.pay.waitAuto) { applyAuto(d); syncPay(); }
+}
+function syncPay() {
+  const d = D(), p = d.pay;
+  const vals = {'p-pickup': p.pickup, 'p-ride': p.ride, 'p-wait': p.wait, 'p-extra': p.extra, 'p-delivery': p.delivery, 'p-extraNote': p.extraNote};
+  Object.entries(vals).forEach(([id, v]) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v ?? ''; });
+  [['rideAuto', 'rideAuto'], ['waitAuto', 'waitAuto'], ['extraAuto', 'extraAuto'], ['deliveryAuto', 'deliveryAuto'], ['minAuto', 'minAuto']].forEach(([id, k]) => { const el = document.getElementById(id); if (el) el.checked = !!p[k]; });
+  updTotals();
+}
+setInterval(tick, 1000);
+
+function renderPoints() {
+  const d = D(), del = isDel(d);
+  $('#edPoints').innerHTML = d.points.map((p, i) => {
+    const isStop = p.role === 'stop', w = pointWait(d, p.id);
+    const leg = i > 0 && d.route.legs.length === d.points.length - 1 ? d.route.legs[i - 1] : null;
+    const lbl = p.role === 'start' ? (del ? 'ТОЧКА А · получение товара' : 'СТАРТ · место посадки') : p.role === 'finish' ? (del ? 'ТОЧКА Б · место доставки' : 'ФИНИШ · место высадки') : 'ОСТАНОВКА ' + ptLabel(d, p);
+    return `<div class="pt ${pick === p.id ? 'picking' : ''}" data-id="${p.id}" ${isStop ? 'draggable="true"' : ''}>
+      ${isStop ? `<span style="display:flex;flex-direction:column;gap:4px;align-items:center"><span class="pin stop">${ptLabel(d, p)}</span><span class="grip" title="Перетащить"><i data-lucide="grip-vertical"></i></span></span>` : `<span class="pin ${p.role}">${ptLabel(d, p)}</span>`}
+      <div><div class="pt-lbl">${lbl}</div>
+        <input class="inp" data-q="${p.id}" value="${esc(p.name)}" placeholder="Адрес или название места" autocomplete="off" aria-label="${ptTitle(d, p)}">
+        <div class="sugg" id="sg-${p.id}"></div>
+        <div class="pt-meta">${p.lat != null ? '<span><i data-lucide="map-pin" style="width:12px;height:12px;vertical-align:-1px"></i> на карте</span>' : '<span>нет точки на карте</span>'}${leg != null ? `<span>участок <b class="num">${km1(leg / 1000)}</b></span>` : ''}${p.arrivedAt ? `<span>прибыл <b class="num">${fT.format(new Date(p.arrivedAt))}</b></span>` : ''}${w ? `<span>ожидание <b class="num" data-t="pw-${p.id}">${hms(w)}</b></span>` : ''}</div>
+      </div>
+      <div class="pt-btns">
+        <button class="btn" data-act="pick" data-id="${p.id}" title="Указать на карте" aria-label="Указать на карте"><i data-lucide="crosshair"></i></button>
+        <button class="btn" data-act="gps" data-id="${p.id}" title="Моё местоположение (GPS)" aria-label="GPS"><i data-lucide="navigation"></i></button>
+        ${isStop ? `<button class="btn" data-act="up" data-id="${p.id}" title="Выше" aria-label="Выше"><i data-lucide="chevron-up"></i></button><button class="btn" data-act="down" data-id="${p.id}" title="Ниже" aria-label="Ниже"><i data-lucide="chevron-down"></i></button><button class="btn red" data-act="del-stop" data-id="${p.id}" title="Удалить остановку" aria-label="Удалить"><i data-lucide="trash-2"></i></button>` : ''}
+      </div></div>`;
+  }).join('');
+  icons();
+}
+function renderDist() {
+  const d = D(), r = d.route;
+  const legsOk = r.legs.length && r.legs.length === d.points.length - 1;
+  $('#edDist').innerHTML = `<div class="card-h"><h2>Пробег</h2><span class="sp"></span><button class="btn sm" data-act="reroute" ${routeBusy ? 'disabled' : ''}><i data-lucide="refresh-cw"></i>${routeBusy ? 'Считаю…' : 'Пересчитать'}</button></div>
+    ${legsOk ? `<div class="legs">${r.legs.map((m, i) => `<div class="leg"><span class="pin ${d.points[i].role}" style="width:24px;height:24px;font-size:11px;border-radius:7px">${ptLabel(d, d.points[i])}</span><i data-lucide="arrow-right" style="width:14px"></i><span class="pin ${d.points[i + 1].role}" style="width:24px;height:24px;font-size:11px;border-radius:7px">${ptLabel(d, d.points[i + 1])}</span><span class="sp"></span><b class="num">${km1(m / 1000)}</b></div>`).join('')}
+      <div class="leg" style="background:var(--acc);color:#111"><b>По дорогам</b><span class="sp" style="border-color:rgba(0,0,0,.2)"></span><b class="num">${km1(r.total / 1000)}</b></div></div>` : ''}
+    ${r.error ? `<div class="note err" style="margin-bottom:12px"><i data-lucide="triangle-alert"></i><span>${esc(r.error)}</span></div>` : ''}
+    <label class="fld"><span>Пробег заказа</span><div class="inp-wrap"><input class="inp num" id="kmIn" inputmode="decimal" value="${d.km ? Math.round(d.km * 10) / 10 : ''}" placeholder="0"><span class="unit">км</span></div></label>
+    <div class="pt-meta" style="margin-top:8px">${d.kmManual ? `<span>Введено вручную</span>${legsOk ? '<button class="btn sm" data-act="km-auto" style="min-height:28px">Вернуть расчёт по маршруту</button>' : ''}` : r.source ? `<span>Источник: ${esc(r.source)}</span>` : '<span>Посчитается по дорогам после отметки точек</span>'}</div>`;
+  icons();
+}
+function renderTime() {
+  const d = D(), t = times(d), del = isDel(d);
+  const rows = d.waits.map((w, i) => { const p = d.points.find(x => x.id === w.pointId); return `<tr><td>${p ? esc(ptTitle(d, p)) : '—'}</td><td class="num">${fT.format(new Date(w.start))} – ${w.end ? fT.format(new Date(w.end)) : 'идёт'}</td><td class="r num">${hms((w.end || Date.now()) - w.start)}</td><td class="r"><button class="btn ic red" style="width:32px;min-height:32px" data-act="del-wait" data-i="${i}" aria-label="Удалить сессию"><i data-lucide="x"></i></button></td></tr>`; }).join('');
+  const ph = del ? phases(d) : null;
+  const PR = (k, l) => `<div class="row"><span class="l">${l}</span><b class="num" data-t="ph-${k}">${hms(ph[k])}</b></div>`;
+  $('#edTime').innerHTML = `<div class="card-h"><h2>Время</h2></div>
+    ${del ? `<div class="rows" style="margin-bottom:12px">${PR('toPickup', 'Дорога к отправителю')}${PR('waitA', 'Ожидание у отправителя')}${PR('drive', 'В пути с заказом')}${ph.waitStops ? PR('waitStops', 'Ожидание на остановках') : ''}${PR('waitB', 'Ожидание у получателя')}${PR('total', '<b style="color:var(--ink)">Вся доставка</b>')}</div>`
+      : `<div class="mini"><div><span>В пути</span><b data-t="m-ride">${dur(t.rideMs)}</b></div><div><span>Ожидание</span><b data-t="m-wait">${dur(t.waitMs)}</b></div><div><span>Всего</span><b data-t="m-total">${dur(t.totalMs)}</b></div></div>`}
+    ${!d.startedAt ? `<label class="fld" style="margin-bottom:12px"><span>Дата и время ${del ? 'доставки' : 'заказа'} (если вносите вручную)</span><input type="datetime-local" class="inp" id="manualAt" value="${tsToLocal(d.manualAt || Date.now())}"></label>` : `<div class="pt-meta" style="margin:-4px 0 12px">Начало <b class="num">${fDT.format(new Date(d.startedAt))}</b>${d.endedAt ? ` · конец <b class="num">${fT.format(new Date(d.endedAt))}</b>` : ''}</div>`}
+    <div class="grid g2" style="gap:10px">
+      <label class="fld"><span>Время в пути, мин (корректировка)</span><input class="inp num" id="ovRide" inputmode="numeric" value="${d.over.rideMin ?? ''}" placeholder="${Math.round(t.rideMs / 60000)}"></label>
+      <label class="fld"><span>Ожидание, мин (корректировка)</span><input class="inp num" id="ovWait" inputmode="numeric" value="${d.over.waitMin ?? ''}" placeholder="${Math.round(waitRaw(d) / 60000)}"></label>
+    </div>
+    ${rows ? `<table class="ws"><thead><tr><th>Где</th><th>Интервал</th><th class="r">Длительность</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="pt-meta" style="margin-top:10px">Сессий ожидания пока нет. Таймер переживает обновление страницы.</div>'}`;
+  icons();
+}
+function renderPay() {
+  const d = D(), p = d.pay, del = isDel(d), T = d.tariff;
+  const m = (id, lbl, val, extra = '') => `<label class="fld"><span class="pay-lbl">${lbl}${extra}</span><div class="inp-wrap"><input class="inp num" id="${id}" inputmode="numeric" value="${val || val === 0 ? val : ''}" placeholder="0"><span class="unit">₸</span></div></label>`;
+  const chk = (id, on, txt) => `<label class="chk"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${txt}</label>`;
+  const xs = T.extras.filter(e => e.on);
+  const chips = xs.length ? `<div class="xchips">${xs.map(e => `<button class="xchip ${p.extraItems.includes(e.id) ? 'on' : ''}" data-act="xchip" data-id="${esc(e.id)}">${e.night ? '<i data-lucide="moon"></i>' : ''}${esc(e.name)}<small>${e.kind === 'percent' ? num(e.v) + '%' : money(e.v)}</small></button>`).join('')}</div>` : '';
+  const extraBlock = `<div class="fld full"><span class="pay-lbl">Доп. начисления${chk('extraAuto', p.extraAuto, 'Авто')}</span>${chips}</div>
+      ${m('p-extra', 'Сумма доп. начислений', p.extra)}
+      <label class="fld"><span>За что доп. начисление</span><input class="inp txt" id="p-extraNote" value="${esc(p.extraNote)}" placeholder="${del ? 'Тяжёлый груз, срочность…' : 'Багаж, аэропорт…'}"></label>`;
+  let top;
+  if (del) {
+    const dl = T.delivery;
+    top = `${m('p-delivery', 'Стоимость доставки', p.delivery, chk('deliveryAuto', p.deliveryAuto, `Авто ${tvv(dl.base)} ₸ + ${tvv(dl.perKm)} ₸/км`))}
+      <div class="fld"><span>&nbsp;</span><div class="minrow"><span>Мин. сумма доставки</span><b class="num">${dl.min.on ? money(dl.min.v) : 'нет'}</b></div></div>`;
+  } else {
+    const tx = T.taxi, mn = tx.min;
+    top = `${m('p-wait', 'Ожидание', p.wait, chk('waitAuto', p.waitAuto, 'Авто'))}
+      <div class="fld"><span>&nbsp;</span><div class="minrow"><span>${tx.wait.on ? `${num(tx.wait.v)} ₸/мин после ${num(tx.wait.free)} мин бесплатно` : 'Платное ожидание выключено'}</span></div></div>
+      ${mn.on ? `<div class="fld full"><div class="minrow">${chk('minAuto', p.minAuto, `Минимальная сумма заказа ${money(mn.v)}`)}<span>доплата <b class="num" id="minTop">${money(p.minTopup)}</b></span></div></div>` : ''}`;
+  }
+  $('#edPay').innerHTML = `<div class="card-h"><h2>Оплата</h2><span class="sp"></span>${del ? '<span class="tag">посадка не применяется</span>' : ''}</div>
+    <div class="payg">
+      ${top}
+      ${extraBlock}
+      ${del ? m('p-tips', 'Чаевые', p.tips) + '<div></div>' : ''}
+      ${m('p-exp', 'Расходы по заказу', p.expenses)}
+      <label class="fld"><span>Что за расход</span><input class="inp txt" id="p-expNote" value="${esc(p.expensesNote)}" placeholder="Парковка, платная дорога…"></label>
+      <div class="fld full"><span>Способ оплаты</span><div class="seg txt" id="payMethod" style="width:max-content;max-width:100%;flex-wrap:wrap">${[['cash', 'Наличные'], ['kaspi', 'Kaspi'], ['card', 'Карта']].map(([v, t]) => `<button data-m="${v}" class="${p.method === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    </div>
+    <label class="fld mt"><span>Заметка</span><textarea class="inp txt" id="p-note" placeholder="Комментарий к заказу">${esc(d.note)}</textarea></label>
+    <div class="total"><span class="t1">${del ? 'Общий доход' : 'Общая сумма'}</span><span class="v1 num" id="tGross"></span><span class="t2">Чистый доход (минус расходы)</span><span class="v2 num" id="tNet"></span><span class="t2">Доход за 1 км</span><span class="v2 num" id="tKm" style="color:inherit"></span>${del ? '<span class="formula" id="tFormula"></span>' : ''}</div>
+    ${del ? `<div class="tarline"><span><i data-lucide="lock"></i>Тариф заказа зафиксирован ${esc(fDT.format(new Date(T.takenAt || d.createdAt)))}: ${esc(tariffTxt(d))}</span><button class="btn sm" data-act="retariff"><i data-lucide="refresh-cw"></i>Взять текущие тарифы</button></div>` : ''}`;
+  updTotals(); icons();
+}
+function renderInfo() {
+  const d = D(), box = $('#edInfo');
+  box.classList.toggle('hide', !isDel(d)); if (!isDel(d)) { box.innerHTML = ''; return; }
+  const log = (d.statusLog || []).slice().reverse().map(e => `<div class="row" style="padding:7px 0"><span class="l" style="font-weight:600">${esc(DSL[e.s] || e.s)}</span><span class="num mute" style="font-size:13px">${fDT.format(new Date(e.at))}</span></div>`).join('');
+  box.innerHTML = `<div class="card-h"><span class="tbadge del"><i data-lucide="package"></i></span><h2>Доставка</h2></div>
+    <div class="grid g2" style="gap:12px">
+      <label class="fld"><span>Название доставки (необязательно)</span><input class="inp" id="d-title" value="${esc(d.title)}" placeholder="Например: заказ из кафе"></label>
+      <label class="fld"><span>Тип доставки</span><select class="inp" id="d-type">${Object.entries(DT).map(([k, v]) => `<option value="${k}" ${d.dtype === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    </div>
+    <label class="fld mt"><span>Статус (можно менять вручную)</span><select class="inp" id="d-status">${DS.map(([k, v]) => `<option value="${k}" ${d.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    ${log ? `<details class="mt"><summary class="mute" style="cursor:pointer;font-weight:600;font-size:14px">История статусов (${d.statusLog.length})</summary><div class="rows">${log}</div></details>` : ''}`;
+  icons();
+}
+function updTotals() {
+  const d = D(), p = pay(d);
+  if (!$('#tGross')) return;
+  $('#tGross').textContent = money(p.gross); $('#tNet').textContent = money(p.net);
+  $('#tKm').textContent = num(d.km) ? money(p.gross / num(d.km)) : '—';
+  const mt = $('#minTop'); if (mt) mt.textContent = money(p.min); const nv = $('#p-night-v'); if (nv) nv.textContent = money(p.night);
+  if ($('#tFormula')) $('#tFormula').textContent = isDel(d)
+    ? `${money(p.delivery)} доставка + ${money(p.extra)} доп. + ${money(p.tips)} чаевые` + (p.exp ? ` − ${money(p.exp)} расходы` : '')
+    : `${money(p.pickup)} посадка + ${money(p.ride)} поездка` + (p.night ? ` + ${money(p.night)} ночной` : '') + ` + ${money(p.wait)} ожидание + ${money(p.extra)} доп.` + (p.min ? ` + ${money(p.min)} до минимума` : '') + (p.exp ? ` − ${money(p.exp)} расходы` : '');
+}
+function applyAuto(d = D()) {
+  if (!d || !d.tariff) return;
+  const p = d.pay, T = d.tariff, del = isDel(d), km = num(d.km);
+  if (del) {
+    if (p.deliveryAuto) p.delivery = km > 0 ? Math.max(tvv(T.delivery.min), Math.round(tvv(T.delivery.base) + km * tvv(T.delivery.perKm))) : 0;
+  } else {
+    if (p.rideAuto) p.ride = Math.round(km * tvv(T.taxi.perKm));
+    if (p.waitAuto) p.wait = waitCostAuto(d);
+    const n = T.taxi.night;
+    p.night = n && n.on && isNight(orderTs(d), n) ? Math.round(num(p.ride) * num(n.v) / 100) : 0;
+  }
+  const sel = T.extras.filter(e => p.extraItems.includes(e.id));
+  if (p.extraAuto) {
+    p.extra = sel.reduce((a, e) => a + (e.kind === 'percent' ? Math.round((del ? num(p.delivery) : num(p.ride)) * num(e.v) / 100) : num(e.v)), 0);
+    if (!p.extraNoteManual) p.extraNote = sel.map(e => e.name).join(', ');
+  }
+  const mn = T.taxi.min;
+  p.minTopup = !del && p.minAuto && mn.on ? Math.max(0, num(mn.v) - (num(p.pickup) + num(p.ride) + num(p.night) + num(p.wait) + num(p.extra))) : 0;
+}
+function commit(full = true) { applyAuto(); saveDraft(); if (full) renderEditor(); }
+
+/* --- карта --- */
+function initMap() {
+  if (map || !window.L) { if (!window.L) showMapErr('Карта не загрузилась (нет интернета?). Адреса и пробег можно ввести вручную.'); return; }
+  map = L.map('map', {zoomControl: true, tap: true}).setView([43.2380, 76.8890], 12);
+  setTiles(); mkLayer = L.layerGroup().addTo(map);
+  map.on('click', e => { if (pick) setCoords(pick, e.latlng.lat, e.latlng.lng, true); });
+}
+function setTiles() {
+  if (!map) return; if (tileLayer) tileLayer.remove();
+  const t = Tiles[S.settings.tiles] || Tiles.osm;
+  tileLayer = L.tileLayer(t.url, t.opt).addTo(map);
+  tileLayer.on('tileerror', () => showMapErr('Часть плиток карты не загрузилась. Проверьте интернет или смените провайдера карты в настройках.'));
+}
+function showMapErr(t) { const e = $('#mapErr'); if (!e) return; e.textContent = t; e.classList.remove('hide'); clearTimeout(showMapErr.t); showMapErr.t = setTimeout(() => e.classList.add('hide'), 7000); }
+function syncMap() {
+  if (!map) return; const d = D();
+  mkLayer.clearLayers();
+  d.points.forEach(p => {
+    if (p.lat == null) return;
+    const icon = L.divIcon({className: '', html: `<div class="mk ${p.role}"><span>${ptLabel(d, p)}</span></div>`, iconSize: [34, 34], iconAnchor: [4, 34]});
+    const m = L.marker([p.lat, p.lng], {icon, draggable: true, title: ptTitle(d, p)}).addTo(mkLayer);
+    m.on('dragend', ev => { const ll = ev.target.getLatLng(); setCoords(p.id, ll.lat, ll.lng, true); });
+  });
+  if (routeLine) { routeLine.remove(); routeLine = null; }
+  if (d.route.geometry && d.route.geometry.length) {
+    const casing = L.polyline(d.route.geometry, {color: '#111', weight: 8, opacity: .85});
+    const inner = L.polyline(d.route.geometry, {color: '#ffd400', weight: 4.5, opacity: 1});
+    routeLine = L.layerGroup([casing, inner]).addTo(map);
+  }
+  $('#pickbar').classList.toggle('hide', !pick);
+  if (pick) { const p = d.points.find(x => x.id === pick); $('#pickTxt').textContent = p ? 'Нажмите на карту: ' + ptTitle(d, p).toLowerCase() : ''; }
+}
+function fitMap() {
+  if (!map) return; const pts = D().points.filter(p => p.lat != null).map(p => [p.lat, p.lng]);
+  const g = D().route.geometry; const all = g && g.length ? g : pts;
+  if (all.length > 1) map.fitBounds(all, {padding: [40, 40]}); else if (all.length === 1) map.setView(all[0], 16);
+}
+async function setCoords(id, lat, lng, reverse, name) {
+  const d = D(), p = d.points.find(x => x.id === id); if (!p) return;
+  p.lat = lat; p.lng = lng; if (name) p.name = name;
+  if (pick === id) pick = null;
+  saveDraft(); renderPoints(); syncMap(); scheduleRoute(); icons();
+  if (reverse) {
+    try { const n = S.settings.geo === '2gis' ? await Geo['2gisRev'](lat, lng) : await Geo.nominatimRev(lat, lng); if (n && p.lat === lat) { p.name = n; saveDraft(); const inp = document.querySelector(`[data-q="${id}"]`); if (inp && document.activeElement !== inp) inp.value = n; } }
+    catch (e) { if (!p.name) { p.name = lat.toFixed(5) + ', ' + lng.toFixed(5); saveDraft(); renderPoints(); } }
+  }
+}
+function gps(cb) {
+  if (!navigator.geolocation) { toast('GPS недоступен в этом браузере', 'triangle-alert'); return cb(null); }
+  toast('Определяю местоположение…', 'locate');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const ll = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+    if (map) { if (meMarker) meMarker.remove(); meMarker = L.marker([ll.lat, ll.lng], {icon: L.divIcon({className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), interactive: false}).addTo(map); }
+    cb(ll);
+  }, err => { toast(err.code === 1 ? 'Доступ к геолокации запрещён' : 'Не удалось определить местоположение', 'triangle-alert'); cb(null); }, {enableHighAccuracy: true, timeout: 12000, maximumAge: 15000});
+}
+function scheduleRoute() { clearTimeout(routeTimer); routeTimer = setTimeout(calcRoute, 500); }
+async function calcRoute() {
+  const d = D(), seq = ++routeSeq;
+  const missing = d.points.filter(p => p.lat == null);
+  if (missing.length) {
+    d.route = {legs: [], total: 0, geometry: null, source: null, error: d.points.some(p => p.lat != null) ? 'Чтобы посчитать пробег по дорогам, укажите на карте: ' + missing.map(p => ptTitle(d, p)).join(', ') + '. Или введите пробег вручную.' : null};
+    if (!d.kmManual) d.km = 0; commit(false); renderDist(); renderPoints(); syncMap(); renderPay(); icons(); return;
+  }
+  routeBusy = true; renderDist();
+  const order = S.settings.router === '2gis' ? ['2gis', 'osrm'] : ['osrm'];
+  let res = null, errs = [];
+  for (const r of order) { try { res = await Routers[r](d.points); break; } catch (e) { errs.push(e.message); } }
+  routeBusy = false;
+  if (seq !== routeSeq || D() !== d) return;
+  if (res) { d.route = Object.assign(res, {error: null}); if (!d.kmManual) d.km = Math.round(res.total / 100) / 10; }
+  else { d.route = {legs: [], total: 0, geometry: null, source: null, error: 'Сервис маршрутов недоступен (' + errs.join('; ') + '). Пробег по прямой не считаем — введите его вручную.'}; }
+  commit(false); renderDist(); renderPoints(); syncMap(); renderPay(); icons(); fitMap();
+}
+async function search(id, q) {
+  const box = $('#sg-' + id); if (!box) return;
+  if (q.trim().length < 3) { box.innerHTML = ''; return; }
+  const c = map ? map.getCenter() : null;
+  try {
+    let res = S.settings.geo === '2gis' ? await Geo['2gis'](q, c) : await Geo.nominatim(q, c);
+    sugg[id] = res;
+    box.innerHTML = res.length ? res.map((r, i) => `<button data-act="sugg" data-id="${id}" data-i="${i}">${esc(r.name)}<small>${esc(r.full)}</small></button>`).join('') : '<button disabled>Ничего не найдено. Адрес сохранится как введён — отметьте точку на карте.</button>';
+  } catch (e) { box.innerHTML = `<button disabled>Поиск недоступен${e.message === 'nokey' ? ': укажите ключ 2ГИС в настройках' : ''}. Адрес сохранится как введён.</button>`; }
+}
+
+/* --- действия водителя --- */
+function closeWait(d, now) { const l = d.waits[d.waits.length - 1]; if (l && !l.end) l.end = now; }
+const ACT = {
+  ride() { const d = D(), now = Date.now(); closeWait(d, now); d.waitPaused = false; d.startedAt = d.startedAt || now; d.rideAt = now; d.points[0].arrivedAt = d.points[0].arrivedAt || d.startedAt; d.manualAt = null; applyNight(d); commit(); toast('Поездка начата', 'play'); },
+  arrive() { const d = D(), now = Date.now(), nx = nextPoint(d); if (!nx) return; closeWait(d, now); d.waitPaused = false; nx.arrivedAt = now; commit(); toast('Прибыли: ' + ptTitle(d, nx), 'map-pin-check'); },
+  'w-start'() { const d = D(), now = Date.now(); d.startedAt = d.startedAt || now; if (!d.rideAt) d.points[0].arrivedAt = d.points[0].arrivedAt || now; d.waits.push({pointId: curPoint(d).id, start: now, end: null}); d.waitPaused = false; commit(); },
+  'w-pause'() { const d = D(); closeWait(d, Date.now()); d.waitPaused = true; commit(); },
+  'w-resume'() { const d = D(), l = d.waits[d.waits.length - 1]; d.waits.push({pointId: l ? l.pointId : curPoint(d).id, start: Date.now(), end: null}); d.waitPaused = false; commit(); },
+  'w-end'() { const d = D(); closeWait(d, Date.now()); d.waitPaused = false; commit(); toast('Ожидание завершено', 'hourglass'); },
+  finish() { const d = D(), now = Date.now(); closeWait(d, now); d.waitPaused = false; const f = d.points[d.points.length - 1]; f.arrivedAt = f.arrivedAt || now; d.endedAt = now; commit(); toast('Заказ завершён — проверьте оплату', 'flag'); },
+  reopen() { const d = D(); if (isDel(d)) { setStatus(d, d.points[d.points.length - 1].arrivedAt ? 'arrived' : 'transit'); return; } d.endedAt = null; commit(); },
+  dnext() { const d = D(), n = DNEXT[d.status || 'new']; if (n) { setStatus(d, n); toast(DSL[n], 'check'); } },
+  dcancel() { confirmBox('Отменить доставку?', 'Статус станет «Отменено». Отменённые доставки не попадают в доход и статистику.', 'Отменить доставку', () => setStatus(D(), 'cancelled')); },
+  type(b) {
+    const d = D(), t = b.dataset.type; if (typeOf(d) === t) return;
+    if (d.startedAt) { toast('Тип можно сменить только до начала заказа', 'triangle-alert'); return; }
+    d.type = t; d.tariff = makeSnapshot(t); d.pay.pickup = t === 'taxi' ? tvv(d.tariff.taxi.pickup) : 0; d.pay.extraItems = []; d.pay.extraOff = []; d.pay.extraNoteManual = false; applyNight(d); commit(false); openEditor();
+  },
+  xchip(b) {
+    const d = D(), id = b.dataset.id, P = d.pay, i = P.extraItems.indexOf(id);
+    if (i >= 0) { P.extraItems.splice(i, 1); if (!P.extraOff.includes(id)) P.extraOff.push(id); } else { P.extraItems.push(id); P.extraOff = P.extraOff.filter(x => x !== id); }
+    P.extraAuto = true; P.extraNoteManual = false; applyAuto(d); saveDraft(); renderPay();
+  },
+  retariff() {
+    const d = D(), P = d.pay; d.tariff = makeSnapshot(typeOf(d));
+    P.extraItems = P.extraItems.filter(id => d.tariff.extras.some(e => e.id === id)); if (!isDel(d)) P.pickup = tvv(d.tariff.taxi.pickup);
+    applyNight(d); applyAuto(d); saveDraft(); renderPay(); toast('Заказ пересчитан по текущим тарифам');
+  },
+  'x-add'() { TT().extras.push({id: uid(), name: 'Новый тариф', kind: 'fixed', v: 0, scope: 'taxi', on: true, night: false, from: 22, to: 6}); saveSettings(); renderPrefs(); const r = [...document.querySelectorAll('.xrow [data-xf=name]')].pop(); if (r) { r.focus(); r.select(); } },
+  'x-del'(b) { const e = TT().extras.find(x => x.id === b.dataset.id); if (!e) return; confirmBox('Удалить тариф «' + e.name + '»?', 'Тариф исчезнет из новых заказов. В уже сохранённых заказах он останется как был.', 'Удалить', () => { TT().extras = TT().extras.filter(x => x.id !== e.id); saveSettings(); renderPrefs(); toast('Тариф удалён', 'trash-2'); }); },
+  'add-stop'() { const d = D(); d.points.splice(d.points.length - 1, 0, pt('stop')); commit(); scheduleRoute(); const p = d.points[d.points.length - 2]; setTimeout(() => { const i = document.querySelector(`[data-q="${p.id}"]`); i && i.focus(); }, 50); },
+  'del-stop'(b) { const d = D(); const id = b.dataset.id; d.points = d.points.filter(p => p.id !== id); d.waits = d.waits.filter(w => w.pointId !== id); if (pick === id) pick = null; commit(); scheduleRoute(); },
+  up(b) { moveStop(b.dataset.id, -1); }, down(b) { moveStop(b.dataset.id, 1); },
+  pick(b) { pick = pick === b.dataset.id ? null : b.dataset.id; renderPoints(); syncMap(); if (pick && window.innerWidth < 1100) $('.mapbox').scrollIntoView({behavior: 'smooth', block: 'center'}); },
+  'pick-cancel'() { pick = null; renderPoints(); syncMap(); },
+  gps(b) { gps(ll => { if (ll) { setCoords(b.dataset.id, ll.lat, ll.lng, true); map && map.setView([ll.lat, ll.lng], 16); } }); },
+  mark(b) {
+    const d = D(), p = b.dataset.role === 'start' ? d.points[0] : d.points[d.points.length - 1];
+    gps(ll => { if (ll) { setCoords(p.id, ll.lat, ll.lng, true); map && map.setView([ll.lat, ll.lng], 16); toast(ptTitle(d, p) + ': отмечено по GPS', 'map-pin'); } else { pick = p.id; renderPoints(); syncMap(); toast('Отметьте точку на карте вручную', 'mouse-pointer-click'); } });
+  },
+  'locate-me'() { gps(ll => { if (ll && map) map.setView([ll.lat, ll.lng], 16); }); },
+  fit() { fitMap(); },
+  sugg(b) { const r = (sugg[b.dataset.id] || [])[+b.dataset.i]; if (!r) return; setCoords(b.dataset.id, r.lat, r.lng, false, r.full); map && map.setView([r.lat, r.lng], 16); const box = $('#sg-' + b.dataset.id); if (box) box.innerHTML = ''; },
+  reroute() { calcRoute(); },
+  'km-auto'() { const d = D(); d.kmManual = false; d.km = Math.round(d.route.total / 100) / 10; commit(); },
+  'del-wait'(b) { const d = D(); d.waits.splice(+b.dataset.i, 1); if (!d.waits.length) d.waitPaused = false; commit(); },
+  reset() { confirmBox('Очистить заказ?', 'Все точки, таймеры и суммы текущего черновика будут удалены.', 'Очистить', () => { S.draft = newDraft(typeOf(D())); saveDraft(); pick = null; openEditor(); }); },
+  save() { saveOrder(); },
+  view(b) { viewOrder(b.dataset.id); },
+  demo() { loadDemo(); },
+  csv() { exportCSV(); }
+};
+function moveStop(id, dir) {
+  const d = D(), i = d.points.findIndex(p => p.id === id), j = i + dir;
+  if (j < 1 || j > d.points.length - 2) return;
+  [d.points[i], d.points[j]] = [d.points[j], d.points[i]]; commit(); scheduleRoute();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) { e.preventDefault(); ACT[b.dataset.act](b); } });
+
+/* --- поля редактора --- */
+$('#page-new').addEventListener('input', e => {
+  const d = D(), t = e.target; if (!d) return;
+  if (t.dataset.q) { const p = d.points.find(x => x.id === t.dataset.q); if (p) { p.name = t.value; saveDraft(); } clearTimeout(qTimer[t.dataset.q]); qTimer[t.dataset.q] = setTimeout(() => search(t.dataset.q, t.value), 450); return; }
+  const P = d.pay;
+  switch (t.id) {
+    case 'kmIn': d.km = num(t.value); d.kmManual = true; break;
+    case 'p-ride': P.ride = num(t.value); P.rideAuto = false; break;
+    case 'p-wait': P.wait = num(t.value); P.waitAuto = false; break;
+    case 'p-extra': P.extra = num(t.value); P.extraAuto = false; break;
+    case 'p-delivery': P.delivery = num(t.value); P.deliveryAuto = false; break;
+    case 'p-extraNote': P.extraNote = t.value; P.extraNoteManual = true; break;
+    case 'p-exp': P.expenses = num(t.value); break;
+    case 'p-expNote': P.expensesNote = t.value; break;
+    case 'p-tips': P.tips = num(t.value); break;
+    case 'p-note': d.note = t.value; break;
+    case 'd-title': d.title = t.value; break;
+    case 'ovRide': d.over.rideMin = t.value === '' ? null : num(t.value); break;
+    case 'ovWait': d.over.waitMin = t.value === '' ? null : num(t.value); break;
+    default: return;
+  }
+  applyAuto(d); saveDraft(); syncPay(); if (t.id === 'ovRide' || t.id === 'ovWait') tick();
+});
+$('#page-new').addEventListener('change', e => {
+  const d = D(), t = e.target;
+  if (['rideAuto', 'waitAuto', 'extraAuto', 'deliveryAuto', 'minAuto'].includes(t.id)) { d.pay[t.id] = t.checked; if (t.id === 'extraAuto' && t.checked) d.pay.extraNoteManual = false; applyAuto(d); saveDraft(); syncPay(); return; }
+  if (t.id === 'manualAt') { d.manualAt = localToTs(t.value); applyNight(d); applyAuto(d); saveDraft(); renderPay(); }
+  if (t.id === 'd-type') { d.dtype = t.value; saveDraft(); }
+  if (t.id === 'd-status' && t.value !== d.status) { setStatus(d, t.value); toast('Статус: ' + DSL[t.value]); }
+  if (t.id === 'kmIn') renderDist();
+});
+$('#page-new').addEventListener('click', e => { const m = e.target.closest('#payMethod [data-m]'); if (m) { D().pay.method = m.dataset.m; saveDraft(); renderPay(); } });
+/* drag & drop остановок */
+let dragId = null;
+$('#edPoints').addEventListener('dragstart', e => { const r = e.target.closest('.pt[draggable]'); if (!r) return; dragId = r.dataset.id; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch (x) {} });
+$('#edPoints').addEventListener('dragover', e => { const r = e.target.closest('.pt'); if (!dragId || !r) return; e.preventDefault(); document.querySelectorAll('.pt.drag-over').forEach(x => x.classList.remove('drag-over')); if (r.dataset.id !== dragId) r.classList.add('drag-over'); });
+$('#edPoints').addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.pt').forEach(x => x.classList.remove('dragging', 'drag-over')); });
+$('#edPoints').addEventListener('drop', e => {
+  e.preventDefault(); const r = e.target.closest('.pt'); if (!dragId || !r || r.dataset.id === dragId) return;
+  const d = D(), from = d.points.findIndex(p => p.id === dragId); const [it] = d.points.splice(from, 1);
+  let to = d.points.findIndex(p => p.id === r.dataset.id); if (to < 1) to = 1; if (to > d.points.length - 1) to = d.points.length - 1;
+  if (from <= to && d.points[to] && d.points[to].role !== 'finish') to++;
+  d.points.splice(Math.min(to, d.points.length - 1), 0, it); dragId = null; commit(); scheduleRoute();
+});
+
+function saveOrder() {
+  const d = D(), now = Date.now(); const p = pay(d), del = isDel(d);
+  if (!num(d.km) && !p.gross && !(del && d.status === 'cancelled')) { toast('Укажите пробег или сумму заказа', 'triangle-alert'); return; }
+  closeWait(d, now); d.waitPaused = false;
+  if (del && d.status !== 'delivered' && d.status !== 'cancelled') { d.status = 'delivered'; d.statusLog.push({s: 'delivered', at: now}); const B = d.points[d.points.length - 1]; if (d.startedAt) B.arrivedAt = B.arrivedAt || now; }
+  if (d.startedAt && !d.endedAt) { d.endedAt = now; const f = d.points[d.points.length - 1]; f.arrivedAt = f.arrivedAt || now; }
+  if (!d.startedAt && !d.manualAt) d.manualAt = d.createdAt;
+  applyAuto();
+  const o = JSON.parse(JSON.stringify(d)); const editing = o.editingId; delete o.editingId; delete o.waitPaused;
+  if (editing) { o.id = editing; const i = S.orders.findIndex(x => x.id === editing); if (i >= 0) S.orders[i] = o; else S.orders.push(o); }
+  else S.orders.push(o);
+  saveOrders(); S.draft = newDraft(o.type); saveDraft(); pick = null;
+  toast(editing ? 'Изменения сохранены' : (del ? 'Доставка сохранена: ' : 'Заказ сохранён: ') + money(p.gross));
+  location.hash = '#stats';
+}
+
+/* ================== ЗАКАЗЫ ================== */
+let oLimit = 50;
+function renderOrders() {
+  const q = $('#oq').value.trim().toLowerCase(), r = periodRange($('#op').value), ty = $('#ot').value;
+  const list = S.orders.filter(o => inRange(o, r) && (ty === 'all' || typeOf(o) === ty)).filter(o => !q || (o.points.map(p => p.name).join(' ') + ' ' + (o.note || '') + ' ' + (o.title || '') + ' ' + pay(o).gross).toLowerCase().includes(q)).sort((a, b) => orderAt(b) - orderAt(a));
+  const s = stats(list);
+  $('#ordersLbl').textContent = list.length ? `${list.length} заказов · ${money(s.gross)} · ${km1(s.km)}` : '';
+  if (!list.length) { $('#olist').innerHTML = `<div class="empty"><div class="big-ic"><i data-lucide="inbox"></i></div><h2>Заказов не найдено</h2><a class="btn y" href="#new"><i data-lucide="plus"></i>Новый заказ</a></div>`; icons(); return; }
+  let html = '', lastDay = '';
+  list.slice(0, oLimit).forEach(o => { const k = dayKey(orderAt(o)); if (k !== lastDay) { const day = list.filter(x => dayKey(orderAt(x)) === k), ds = stats(day), dt = day.filter(x => typeOf(x) === 'taxi').length, dd = day.length - dt; html += `<div class="row" style="border:0;padding:14px 4px 6px"><b style="text-align:left">${keyLabel(k)}</b><span class="mute num" style="font-size:13px">${dt ? dt + ' такси' : ''}${dt && dd ? ' · ' : ''}${dd ? dd + ' дост.' : ''} · ${money(ds.gross)}</span></div>`; lastDay = k; } html += oItem(o); });
+  if (list.length > oLimit) html += `<button class="btn" id="more" style="margin-top:10px;width:100%">Показать ещё</button>`;
+  $('#olist').innerHTML = `<div class="olist">${html}</div>`; icons();
+  const m = $('#more'); if (m) m.onclick = () => { oLimit += 50; renderOrders(); };
+}
+$('#oq').addEventListener('input', () => { oLimit = 50; renderOrders(); });
+$('#op').addEventListener('change', () => { oLimit = 50; renderOrders(); });
+$('#ot').addEventListener('change', () => { oLimit = 50; renderOrders(); });
+function viewOrder(id) {
+  const o = S.orders.find(x => x.id === id); if (!o) return;
+  const t = times(o), p = pay(o), del = typeOf(o) === 'delivery', mth = {cash: 'Наличные', kaspi: 'Kaspi', card: 'Карта'}[o.pay.method] || '—';
+  const tl = o.points.map(pp => `<div class="tl"><span class="pin ${pp.role}" style="width:28px;height:28px">${ptLabel(o, pp)}</span><span><b style="display:block;font-size:14px">${esc(shortName(pp.name) || ptTitle(o, pp))}</b><span class="mute" style="font-size:12px">${esc(ptTitle(o, pp))}${pointWait(o, pp.id) ? ' · ожидание ' + hms(pointWait(o, pp.id)) : ''}</span></span><span class="mute num" style="font-size:13px">${pp.arrivedAt ? fT.format(new Date(pp.arrivedAt)) : ''}</span></div>`).join('');
+  const R = (l, v) => `<div class="row"><span class="l">${l}</span><b class="num">${v}</b></div>`;
+  let body;
+  if (del) {
+    const ph = phases(o);
+    body = `${R('Статус', esc(DSL[o.status] || '—'))}${R('Тип доставки', esc(DT[o.dtype] || '—'))}${R('Пробег', km1(o.km) + (o.kmManual ? ' (вручную)' : ''))}
+      ${R('Дорога к отправителю', dur(ph.toPickup))}${R('Ожидание у отправителя', dur(ph.waitA))}${R('В пути с заказом', dur(ph.drive))}${ph.waitStops ? R('Ожидание на остановках', dur(ph.waitStops)) : ''}${R('Ожидание у получателя', dur(ph.waitB))}${R('Вся доставка', dur(ph.total))}
+      ${R('Стоимость доставки', money(p.delivery))}${R('Доп. начисления' + (o.pay.extraNote ? ' · ' + esc(o.pay.extraNote) : ''), money(p.extra))}${R('Чаевые', money(p.tips))}${R('Расходы' + (o.pay.expensesNote ? ' · ' + esc(o.pay.expensesNote) : ''), '−' + money(p.exp))}${R('Способ оплаты', mth)}
+      ${o.tariff ? R('Тариф', esc(tariffTxt(o))) : ''}<div class="row"><span class="l" style="color:var(--ink);font-weight:800">Общий доход</span><b class="num" style="font-size:20px">${money(p.gross)}</b></div>${R('Чистый доход', money(p.net))}${o.km ? R('Доход за 1 км', money(p.gross / o.km)) : ''}`;
+  } else {
+    body = `${R('Пробег', km1(o.km) + (o.kmManual ? ' (вручную)' : ''))}${R('Время в пути', dur(t.rideMs))}${R('Ожидание', dur(t.waitMs))}${R('Всего', dur(t.totalMs))}
+      ${R('Посадка', money(p.pickup))}${R('Поездка', money(p.ride))}${R('Ожидание', money(p.wait))}${p.night ? R('Ночной тариф', money(p.night)) : ''}${p.min ? R('Доплата до минимума', money(p.min)) : ''}${R('Доп. начисления' + (o.pay.extraNote ? ' · ' + esc(o.pay.extraNote) : ''), money(p.extra))}${R('Расходы' + (o.pay.expensesNote ? ' · ' + esc(o.pay.expensesNote) : ''), '−' + money(p.exp))}${R('Способ оплаты', mth)}
+      ${o.tariff ? R('Тариф', esc(tariffTxt(o))) : ''}<div class="row"><span class="l" style="color:var(--ink);font-weight:800">Итого</span><b class="num" style="font-size:20px">${money(p.gross)}</b></div>${R('Чистый доход', money(p.net))}${o.km ? R('За 1 км', money(p.gross / o.km)) : ''}`;
+  }
+  const log = del && o.statusLog && o.statusLog.length ? `<details class="mt"><summary class="mute" style="cursor:pointer;font-weight:600">История статусов</summary><div class="rows">${o.statusLog.map(e => R(esc(DSL[e.s] || e.s), fDT.format(new Date(e.at)))).join('')}</div></details>` : '';
+  modal(`<div class="dlg-h"><span class="tbadge ${del ? 'del' : 'taxi'}"><i data-lucide="${del ? 'package' : 'car-taxi-front'}"></i></span><h2>${del ? 'Доставка' : 'Такси'} · ${esc(fDT.format(new Date(orderAt(o))))}</h2>${o.demo ? '<span class="tag">демо</span>' : ''}<button class="btn ic" data-close aria-label="Закрыть"><i data-lucide="x"></i></button></div>
+    ${del && o.title ? `<p style="margin:-4px 0 8px;font-weight:700">${esc(o.title)}</p>` : ''}
+    <div class="timeline">${tl}</div>
+    <div class="rows">${body}</div>${log}
+    ${o.note ? `<div class="note mt"><i data-lucide="sticky-note"></i><span>${esc(o.note)}</span></div>` : ''}
+    <div class="btns mt" style="justify-content:space-between"><button class="btn red" id="vDel"><i data-lucide="trash-2"></i>Удалить</button><button class="btn k" id="vEdit"><i data-lucide="pencil"></i>Редактировать</button></div>`);
+  $('#vDel').onclick = () => confirmBox('Удалить заказ?', 'Заказ на ' + money(p.gross) + ' будет удалён без возможности восстановления.', 'Удалить', () => { S.orders = S.orders.filter(x => x.id !== id); saveOrders(); toast('Заказ удалён', 'trash-2'); go(); });
+  $('#vEdit').onclick = () => {
+    const load = () => { const c = JSON.parse(JSON.stringify(o)); c.editingId = o.id; c.waitPaused = false; c.over = c.over || {rideMin: null, waitMin: null}; S.draft = c; saveDraft(); closeModal(); if (location.hash === '#new') openEditor(); else location.hash = '#new'; };
+    const d = S.draft; const dirty = d && !d.editingId && (d.startedAt || d.points.some(x => x.name || x.lat != null) || pay(d).gross > (isDel(d) ? 0 : num(d.pay.pickup)));
+    if (dirty) confirmBox('Заменить черновик?', 'В редакторе есть несохранённый заказ. Он будет заменён.', 'Заменить', load); else load();
+  };
+}
+
+/* ================== НАСТРОЙКИ ================== */
+function renderPrefs() {
+  const s = S.settings;
+  const f = (id, lbl, val, unit, type = 'text') => `<label class="fld"><span>${lbl}</span><div class="${unit ? 'inp-wrap' : ''}"><input class="inp" data-set="${id}" type="${type}" ${type === 'number' ? 'inputmode="decimal" min="0"' : ''} value="${esc(val)}">${unit ? `<span class="unit">${unit}</span>` : ''}</div></label>`;
+  const sel = (id, lbl, opts) => `<label class="fld"><span>${lbl}</span><select class="inp" data-set="${id}">${opts.map(([v, t]) => `<option value="${v}" ${s[id] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  $('#prefs').innerHTML = `
+  <div class="card"><div class="card-h"><h2>Профиль</h2></div><div class="grid g2">${f('name', 'Имя водителя', s.name)}${f('car', 'Автомобиль', s.car)}</div></div>
+  <div class="card"><div class="card-h"><h2>Оформление</h2></div><p>Тема сохраняется в браузере и восстанавливается при следующем открытии.</p>
+    <div class="seg txt">${[['light', 'sun', 'Светлая'], ['dark', 'moon', 'Тёмная'], ['system', 'monitor', 'Системная']].map(([v, ic, t]) => `<button data-theme-set="${v}" class="${S.theme === v ? 'on' : ''}" style="display:flex;gap:6px;align-items:center"><i data-lucide="${ic}"></i>${t}</button>`).join('')}</div></div>
+  ${tariffCard()}
+  <div class="card"><div class="card-h"><h2>Карта и маршруты</h2></div><p>По умолчанию работают бесплатные сервисы OpenStreetMap. Для 2ГИС нужен API-ключ (dev.2gis.com). Пробег всегда считается по дорогам; если сервис недоступен — вводится вручную.</p>
+    <div class="grid g3">${sel('tiles', 'Карта', [['osm', 'OpenStreetMap'], ['2gis', '2ГИС']])}${sel('geo', 'Поиск адресов', [['nominatim', 'OpenStreetMap (Nominatim)'], ['2gis', '2ГИС (нужен ключ)']])}${sel('router', 'Маршрут по дорогам', [['osrm', 'OSRM (OpenStreetMap)'], ['2gis', '2ГИС (нужен ключ)']])}</div>
+    <div class="mt">${f('key2gis', 'API-ключ 2ГИС', s.key2gis)}</div></div>
+  <div class="card"><div class="card-h"><h2>Данные</h2></div><p>Все заказы хранятся только в этом браузере (${S.orders.length} шт.). Регулярно сохраняйте резервную копию — при очистке браузера данные пропадут.</p>
+    <div class="btns">
+      <button class="btn k" id="bExp"><i data-lucide="download"></i>Резервная копия (JSON)</button>
+      <label class="btn"><i data-lucide="upload"></i>Восстановить из копии<input type="file" accept=".json,application/json" id="bImp" hidden></label>
+      <button class="btn" data-act="csv"><i data-lucide="file-spreadsheet"></i>Экспорт в CSV (Excel)</button>
+    </div>
+    <div class="btns mt">
+      <button class="btn red" id="bWipe"><i data-lucide="trash-2"></i>Удалить все заказы</button>
+    </div></div>`;
+  icons();
+  $('#bExp').onclick = () => download('mytaxi-backup-' + dayKey(Date.now()) + '.json', JSON.stringify({app: 'MY TAXI', v: 1, exported: new Date().toISOString(), settings: S.settings, orders: S.orders}, null, 1), 'application/json');
+  $('#bImp').onchange = e => { const file = e.target.files[0]; if (!file) return; file.text().then(t => {
+    try { const j = JSON.parse(t); if (!Array.isArray(j.orders)) throw 0; const ids = new Set(S.orders.map(o => o.id)); const add = j.orders.filter(o => o && o.id && Array.isArray(o.points) && !ids.has(o.id));
+      S.orders = S.orders.concat(add); if (j.settings) { S.settings = Object.assign({}, DEF, j.settings); if (!S.settings.tariffs) S.settings.tariffs = defTariffs(S.settings); } saveOrders(); saveSettings(); header(); renderPrefs(); toast('Восстановлено заказов: ' + add.length, 'upload'); }
+    catch (x) { toast('Файл не похож на резервную копию MY TAXI', 'triangle-alert'); } }); };
+  const dd = $('#bDemoDel'); if (dd) dd.onclick = () => { S.orders = S.orders.filter(o => !o.demo); saveOrders(); renderPrefs(); toast('Демо-данные удалены', 'eraser'); };
+  $('#bWipe').onclick = () => confirmBox('Удалить все заказы?', 'Будут удалены все ' + S.orders.length + ' заказов. Сначала сохраните резервную копию.', 'Удалить всё', () => { S.orders = []; saveOrders(); renderPrefs(); toast('Все заказы удалены', 'trash-2'); });
+}
+$('#prefs').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.tp) { const ks = t.dataset.tp.split('.'); let o = TT(); ks.slice(0, -1).forEach(k => o = o[k]); const last = ks[ks.length - 1]; o[last] = t.type === 'checkbox' ? t.checked : (last === 'from' || last === 'to') ? Math.min(23, Math.max(0, Math.round(num(t.value)))) : num(t.value); saveSettings(); renderPrefs(); toast('Тариф сохранён'); return; }
+  if (t.dataset.xf) { const e2 = TT().extras.find(x => x.id === t.closest('[data-x]').dataset.x); if (!e2) return; const f = t.dataset.xf;
+    e2[f] = t.type === 'checkbox' ? t.checked : (f === 'name' ? (t.value.trim() || 'Без названия') : f === 'kind' || f === 'scope' ? t.value : f === 'from' || f === 'to' ? Math.min(23, Math.max(0, Math.round(num(t.value)))) : num(t.value));
+    saveSettings(); renderPrefs(); toast('Тариф сохранён'); return; }
+  const k = e.target.dataset.set; if (!k) return;
+  S.settings[k] = e.target.type === 'number' ? num(e.target.value) : e.target.value.trim();
+  saveSettings(); header(); if (k === 'tiles') setTiles(); toast('Сохранено');
+});
+
+/* ================== CSV ================== */
+function exportCSV() {
+  const head = ['Тип', 'Дата', 'Время', 'Название', 'Тип доставки', 'Статус', 'Старт / А', 'Остановки', 'Финиш / Б', 'Пробег, км', 'В пути, мин', 'Ожидание, мин', 'Посадка', 'Поездка', 'Ночной тариф', 'Ожидание, ₸', 'Доставка', 'Доп. начисления', 'Чаевые', 'Расходы', 'Итого', 'Чистый', 'Оплата', 'Заметка'];
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = S.orders.slice().sort((a, b) => orderAt(a) - orderAt(b)).map(o => { const t = times(o), p = pay(o), at = orderAt(o), del = typeOf(o) === 'delivery';
+    return [del ? 'Доставка' : 'Такси', dayKey(at), fT.format(new Date(at)), o.title || '', del ? DT[o.dtype] || '' : '', del ? DSL[o.status] || '' : '', o.points[0].name, o.points.filter(x => x.role === 'stop').map(x => x.name).join(' | '), o.points[o.points.length - 1].name, String(o.km).replace('.', ','), Math.round(t.rideMs / 6e4), Math.round(t.waitMs / 6e4), p.pickup, p.ride, p.night, p.wait, p.delivery, p.extra, p.tips, p.exp, p.gross, p.net, {cash: 'Наличные', kaspi: 'Kaspi', card: 'Карта'}[o.pay.method] || '', o.note].map(q).join(';'); });
+  download('mytaxi-orders-' + dayKey(Date.now()) + '.csv', '﻿' + [head.map(q).join(';')].concat(rows).join('\r\n'), 'text/csv;charset=utf-8');
+}
+
+/* ================== ДЕМО ================== */
+function loadDemo() {
+  const P = [['ТРЦ Mega Alma-Ata', 43.2016, 76.8920], ['Аэропорт Алматы', 43.3521, 77.0405], ['Вокзал Алматы-2', 43.2717, 76.9406], ['Dostyk Plaza', 43.2333, 76.9567], ['Esentai Mall', 43.2185, 76.9279], ['Зелёный базар', 43.2627, 76.9534], ['Медеу', 43.1576, 77.0590], ['Абая — Байтурсынова', 43.2402, 76.9264], ['Аль-Фараби — Навои', 43.2072, 76.8697], ['Сайран', 43.2384, 76.8634], ['Москва (ТРЦ)', 43.2280, 76.8645], ['Аксай-4', 43.2250, 76.8360]];
+  const titles = {food: ['Обед из кафе', 'Пицца', 'Заказ из ресторана'], parcel: ['Посылка', 'Коробка с вещами'], docs: ['Документы в офис', 'Договор'], goods: ['Товар с маркетплейса', 'Запчасти'], flowers: ['Букет'], other: ['Ключи', 'Разное']};
+  const rnd = (a, b) => a + Math.random() * (b - a), pickI = () => Math.floor(Math.random() * P.length), now = Date.now(), list = [];
+  for (let day = 0; day < 75; day++) {
+    if (Math.random() < .15) continue;
+    const cnt = Math.floor(rnd(3, 11));
+    for (let k = 0; k < cnt; k++) {
+      const h = Math.floor(rnd(7, 23)); const st = now - day * 864e5 - (hourOf(now) - h) * 36e5 - rnd(0, 50) * 6e4; if (st > now - 3e5) continue;
+      const del = Math.random() < .3;
+      const a = pickI(); let b = pickI(); if (b === a) b = (a + 3) % P.length; const hasStop = Math.random() < (del ? .15 : .25);
+      const km = Math.round(rnd(2.5, a === 1 || b === 1 ? 26 : 15) * 10) / 10, rideMin = km * rnd(2, 3.4) + rnd(3, 8);
+      const o = newDraft(del ? 'delivery' : 'taxi'); o.id = 'demo' + uid(); o.demo = true; o.createdAt = st; o.startedAt = st;
+      const mk = (role, i) => Object.assign(pt(role), {name: P[i][0] + ', Алматы', lat: P[i][1], lng: P[i][2]});
+      o.points = [mk('start', a)]; if (hasStop) o.points.push(mk('stop', (a + 5) % P.length)); o.points.push(mk('finish', b));
+      o.km = km; o.route = {legs: [], total: km * 1000, geometry: null, source: 'демо', error: null}; o.kmManual = true;
+      o.pay.extra = Math.random() < .12 ? 300 : 0; o.pay.expenses = Math.random() < .08 ? 200 : 0; o.pay.expensesNote = o.pay.expenses ? 'Парковка' : '';
+      o.pay.method = ['cash', 'kaspi', 'kaspi', 'card'][Math.floor(rnd(0, 4))];
+      if (del) {
+        const ks = Object.keys(DT); o.dtype = ks[Math.floor(rnd(0, ks.length))]; const tl = titles[o.dtype]; o.title = Math.random() < .7 ? tl[Math.floor(rnd(0, tl.length))] : '';
+        const toP = rnd(4, 12) * 6e4, wA = Math.random() < .7 ? rnd(1, 10) * 6e4 : 0, drv = rideMin * 6e4, wB = Math.random() < .4 ? rnd(1, 5) * 6e4 : 0;
+        const tPick = st + toP + wA, tArr = tPick + drv, tEnd = tArr + wB;
+        o.waits = []; if (wA) o.waits.push({pointId: o.points[0].id, start: st + toP, end: tPick}); if (wB) o.waits.push({pointId: o.points[o.points.length - 1].id, start: tArr, end: tEnd});
+        o.points[0].arrivedAt = st + toP; o.points[o.points.length - 1].arrivedAt = tArr; o.rideAt = tPick;
+        const cancel = Math.random() < .05;
+        o.statusLog = [{s: 'to_sender', at: st}, {s: 'picked', at: tPick}, {s: 'transit', at: tPick + 3e4}, {s: 'arrived', at: tArr}, {s: cancel ? 'cancelled' : 'delivered', at: tEnd}];
+        o.status = cancel ? 'cancelled' : 'delivered'; o.endedAt = tEnd;
+        o.pay.delivery = cancel ? 0 : Math.round((600 + km * 110) / 50) * 50; o.pay.tips = !cancel && Math.random() < .3 ? [200, 300, 500][Math.floor(rnd(0, 3))] : 0;
+      } else {
+        const waitMin = Math.random() < .6 ? rnd(0.5, 9) : 0; o.rideAt = st; o.endedAt = st + (rideMin + waitMin) * 6e4;
+        if (waitMin) o.waits = [{pointId: o.points[0].id, start: st, end: st + waitMin * 6e4}];
+        const tx = o.tariff.taxi; o.pay.pickup = tvv(tx.pickup); o.pay.ride = Math.round(km * tvv(tx.perKm) / 10) * 10; o.pay.wait = tx.wait.on ? Math.round(Math.max(0, waitMin - num(tx.wait.free)) * num(tx.wait.v)) : 0;
+      }
+      Object.assign(o.pay, {rideAuto: false, waitAuto: false, extraAuto: false, minAuto: false, deliveryAuto: false, extraItems: [], extraNote: o.pay.extra ? 'Багаж' : ''});
+      delete o.editingId; delete o.waitPaused; list.push(o);
+    }
+  }
+  S.orders = S.orders.concat(list); saveOrders(); toast('Загружено демо-заказов: ' + list.length, 'sparkles'); go();
+}
+
+/* ================== СТАРТ ================== */
+header(); applyTheme(); go(); icons();
+if (demoRemoved) setTimeout(() => toast('Демо-данные удалены: ' + demoRemoved + ' заказов', 'eraser'), 400);
+setInterval(header, 60000);
+}
+</script>
+</body>
+</html>
